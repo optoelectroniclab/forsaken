@@ -554,6 +554,25 @@ u_int16_t	Random_Range( u_int16_t Max )
 	return( ( Seed1 & 32767 ) % Max );
 }
 
+u_int16_t	Random_Range( u_int16_t Max )
+{
+	u_int16_t	bit1, bit2;
+
+	if ( !Max )
+		return 0;
+	Seed1	^=	Seed2;
+	Seed1	+=	7;
+	Seed2	-=	0x5347;
+	Seed2	^=	0x7c9f;
+	bit1	=	( Seed1 >> 15 );
+	bit2	=	( Seed2 << 15 );
+	Seed1	<<=	1;
+	Seed2	>>=	1;
+	Seed1	|=	bit1;
+	Seed2	|=	bit2;
+
+	return( ( Seed1 & 32767 ) % Max );
+}
 
 float Random_Range_Float( float Max )
 {
