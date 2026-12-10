@@ -26,8 +26,24 @@ int Num_Joysticks = 0;
 // Generic Routines
 //////////////////////////////////////////////
 
+#ifdef DEBUG_ON
+bool input_no_grab = false;	// -NoGrab: never grab mouse and keyboard ( unattended tests )
+#endif
+
 void input_grab( bool grab )
 {
+#ifdef DEBUG_ON
+	if( input_no_grab )
+	{
+		input_grabbed = false;
+#if SDL_VERSION_ATLEAST(2,0,0)
+		SDL_SetWindowGrab( render_info.window, SDL_FALSE );
+#else
+		SDL_WM_GrabInput( SDL_GRAB_OFF );
+#endif
+		return;
+	}
+#endif
 	// 1. always acquire and hide mouse if in fullscreen
 	// 2. took this out cause a player asked... if there is issues add it back...
 	// 3. don't remember who asked or why ? need to enable again.

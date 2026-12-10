@@ -58,6 +58,7 @@
 #include "oct2.h"
 #include "tload.h"
 #include "eternity.h"
+#include "display.h"
 
 
 #define MAX_SAVEGAME_SLOTS		16
@@ -1745,8 +1746,13 @@ MENU	MENU_NEW_VisualsStereo = {
 	}
 };
 
+// monitor of the game window ( display.c )
+char MonitorMenuText[ 64 ] = "monitor";
+void InitVisualsMenu( MENU *Menu );
+void MenuNextMonitor( MENUITEM *Item );
+
 MENU	MENU_NEW_Visuals = {
-	"", NULL, NULL, NULL, TITLE_TIMER_Visuals,
+	"", InitVisualsMenu, NULL, NULL, TITLE_TIMER_Visuals,
 	{
 		{  0,   0, 200,  20, 0,					LT_MENU_NEW_Visuals0 /*"Visuals"*/,					FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,			NULL,						NULL,					DrawFlatMenuItem, { NULL }, 0, 0 },
 		{ 20,  40, 200,  50, 0,					LT_MENU_NEW_Visuals1 /*"Change Detail Levels"*/,	FONT_Small, TEXTFLAG_CentreY,						NULL,			&MENU_NEW_DetailLevels,		MenuChange,				DrawFlatMenuItem, { NULL }, 0, 0 },
@@ -1757,6 +1763,7 @@ MENU	MENU_NEW_Visuals = {
 		{ 20, 112, 150, 112, 0,					"Vertical Sync (requires restart)",			FONT_Small, TEXTFLAG_CentreY,	&render_info.vsync,	NewMenuSelectMode,	SelectFlatMenuToggle, DrawFlatMenuToggle, { NULL }, 0, 0 },
 		{ 20, 124, 200, 124, 0,					"anaglyph stereo 3d options",						FONT_Small, TEXTFLAG_CentreY,						NULL,			&MENU_NEW_VisualsStereo,	MenuChange,				DrawFlatMenuItem, { NULL }, 0, 0 },		 
 		{ 20, 136, 150, 136, 0,					"Tint Bike to Team Color",						FONT_Small, TEXTFLAG_CentreY,		&TintBikeTeamColor,		NULL,	SelectFlatMenuToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 },		 
+		{ 20, 148, 200, 148, 0,					"",												FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_CentreY, MonitorMenuText, NULL, MenuNextMonitor, DrawFlatMenuName, { NULL }, 0, 0 },
 		{ 20, 160, 100, 160, 0,					LT_MENU_NEW_Visuals5 /*"back"*/,					FONT_Small, TEXTFLAG_CentreY,						NULL,			NULL,						MenuItemBack,			DrawFlatMenuItem, { NULL }, 0, 0 },		 
 		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
@@ -2893,9 +2900,10 @@ MENU	MENU_SelectScreenMode = {
 
 /*XXX*/
 MENU	MENU_Visuals = {
-	LT_MENU_Visuals0 /*"Visuals"*/, NULL, NULL, NULL, 0,
+	LT_MENU_Visuals0 /*"Visuals"*/, InitVisualsMenu, NULL, NULL, 0,
 	{
 		{ 200, 128 + ( 0*16 ), 0, 0, 0, LT_MENU_Visuals1		/*"Select Screen Mode"		*/, 0, 0, NULL,									&MENU_SelectScreenMode,		MenuChange,			MenuItemDrawName, { NULL }, 0, 0 },
+		{ 200, 128 + ( 1*16 ), 0, 0, 0, MonitorMenuText, 0, 0, NULL, NULL, MenuNextMonitor, MenuItemDrawName, { NULL }, 0, 0 },
 		
 		{ 200, 128 + ( 2*16 ), 0, 0, 0, "TEXT SCALE", 0, 0,	&TextScaleSlider,	NULL,	SelectSlider,	DrawSlider, { NULL }, 0, 0 },
 
@@ -8825,6 +8833,44 @@ void ExitBikeComputerSelection( MENUITEM * item )
 	Input		:		Nothing
 	Output		:		Nothing
 ===================================================================*/
+/*===================================================================
+	Monitor of the game window: "monitor 2 of 3", select = next monitor
+	( also in fullscreen, see display.c )
+===================================================================*/
+static void UpdateMonitorMenuText( void )
+{
+	int n = display_count();
+	int cur = display_current();
+
+	if( cur < 0 )
+		snprintf( MonitorMenuText, sizeof( MonitorMenuText ), "monitor: only one" );
+	else
+		snprintf( MonitorMenuText, sizeof( MonitorMenuText ), "monitor %d of %d", cur + 1, n );
+}
+
+void InitVisualsMenu( MENU *Menu )
+{
+	(void) Menu;
+	UpdateMonitorMenuText();
+}
+
+void MenuNextMonitor( MENUITEM *Item )
+{
+	int n = display_count();
+	int cur = display_current();
+
+	(void) Item;
+	if( cur < 0 || n < 2 )
+		return;
+	display_wanted = ( cur + 1 ) % n;
+	if( !display_move_to( display_wanted, render_info.ThisMode.w, render_info.ThisMode.h ) )
+		DebugPrintf( "MenuNextMonitor: could not move to monitor %d\n", display_wanted );
+	if( render_info.fullscreen )
+		input_grab( true );	// fullscreen always has exclusive inputs
+	UpdateMonitorMenuText();
+	SetGamePrefs();
+}
+
 void MenuGoFullScreen( MENUITEM *Item )
 {
 	(void) Item;
@@ -9379,6 +9425,7 @@ void GetGamePrefs( void )
     MyUseShortPackets                = config_get_bool( "UseShortPackets",			true );
     ShowTeamInfo                     = config_get_bool( "ShowTeamInfo",				true );
 	render_info.fullscreen			 = config_get_bool( "FullScreen",				false );
+	display_wanted					 = config_get_int( "Monitor", 0 ) - 1;	// 0 = no choice
 
 	memset( MyPickupValid, 0, sizeof(MyPickupValid) );
 
@@ -9544,6 +9591,7 @@ void SetGamePrefs( void )
 	config_set_bool( "UseShortPackets",		MyUseShortPackets );
 	config_set_bool( "ShowTeamInfo",		ShowTeamInfo );
 	config_set_bool( "FullScreen",			render_info.fullscreen );
+	config_set_int( "Monitor",				display_wanted + 1 );
 
 	config_set_bool( "AllowMugs",               MyPickupValid[ PICKUP_Mugs ] );
 	config_set_bool( "AllowHeatseaker",         MyPickupValid[ PICKUP_HeatseakerPickup ] );

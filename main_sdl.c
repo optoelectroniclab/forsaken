@@ -2,6 +2,7 @@
 #include "util.h"
 #include "version.h"
 #include "main_sdl.h"
+#include "display.h"
 #ifdef GL
 #include "SDL_opengl.h"
 #endif
@@ -270,6 +271,9 @@ static bool create_video_surface( u_int32_t window_flags, u_int32_t renderer_fla
 	}
 
   #else
+	// sdl12-compat creates the window on this monitor
+	display_prepare( display_wanted, render_info.ThisMode.w, render_info.ThisMode.h );
+
 	render_info.screen = SDL_SetVideoMode(
 		render_info.ThisMode.w,
 		render_info.ThisMode.h,
@@ -285,6 +289,11 @@ static bool create_video_surface( u_int32_t window_flags, u_int32_t renderer_fla
   #endif
 	
 	print_info();
+
+	// a reused window stays where it was: move it if needed
+	if( display_wanted >= 0 && display_current() != display_wanted )
+		display_move_to( display_wanted, render_info.ThisMode.w, render_info.ThisMode.h );
+	DebugPrintf( "main_sdl: window on monitor %d of %d ( wanted %d )\n", display_current() + 1, display_count(), display_wanted + 1 );
 #endif
 
 	return true;

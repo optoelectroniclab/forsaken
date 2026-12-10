@@ -11,6 +11,7 @@
 #include "title.h"
 #include "eternity.h"
 #include "testkeys.h"
+#include "display.h"
 #include "lua_common.h"
 #include "sfx.h"
 #include <SDL.h>
@@ -218,6 +219,14 @@ static bool ParseCommandLine(char* lpCmdLine)
 			render_info.fullscreen = false;
 		}
 
+		// open the window on this monitor ( 1 = first )
+		else if (!strcasecmp(option,"Monitor"))
+		{
+			option = strtok( NULL, " " );
+			if( !option ) break;
+			display_wanted = atoi( option ) - 1;
+		}
+
 		// turn off sound
 		else if (!strcasecmp(option, "NoSFX"))
 		{
@@ -254,6 +263,13 @@ static bool ParseCommandLine(char* lpCmdLine)
 		else if ( !strcasecmp( option, "EternityTourOnly" ) )
 		{
 			EternityTour = true;
+		}
+
+		// never grab mouse and keyboard, also in fullscreen ( unattended tests )
+		else if ( !strcasecmp( option, "NoGrab" ) )
+		{
+			extern bool input_no_grab;
+			input_no_grab = true;
 		}
 
 		// scripted key presses for unattended GUI tests ( testkeys.c )

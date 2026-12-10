@@ -279,6 +279,7 @@
     <ClCompile Include="config.c" />
     <ClCompile Include="controls.c" />
     <ClCompile Include="demo.c" />
+    <ClCompile Include="display.c" />
     <ClCompile Include="enemies.c" />
     <ClCompile Include="eternity.c" />
     <ClCompile Include="eternity_test.c" />
@@ -396,6 +397,7 @@
     <ClInclude Include="include\ships.h" />
     <ClInclude Include="singleplayer.h" />
     <ClInclude Include="eternity.h" />
+    <ClInclude Include="display.h" />
     <ClInclude Include="testkeys.h" />
     <ClInclude Include="include\skin.h" />
     <ClInclude Include="include\sphere.h" />
