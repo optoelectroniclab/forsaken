@@ -240,6 +240,7 @@ void ProcessMenuFlashText( void )
 
 int EnableCheats( char *cheat )
 {
+	(void) cheat;
   CheatsEnabled = true;
   FlashMenuText( "cheat mode enabled", 120.0F, SFX_Secret );
   Cheated = true;
@@ -249,6 +250,7 @@ int EnableCheats( char *cheat )
 
 int JimBeam( char *cheat )
 {
+	(void) cheat;
   if( PrimaryWeaponCheat )
   {
     PrimaryToFireLookup[ PULSAR ] = PULSAR;
@@ -270,6 +272,7 @@ int JimBeam( char *cheat )
 
 int Lumberjack( char *cheat )
 {
+	(void) cheat;
 #if 0
   static int line = 0;
   static char *msg[] = {
@@ -315,6 +318,7 @@ int Lumberjack( char *cheat )
 
 int ToggleGodMode( char *cheat )
 {
+	(void) cheat;
   if( !GodMode )
   {
     GodMode = true;
@@ -332,7 +336,7 @@ int ToggleGodMode( char *cheat )
 
 static struct
 {
-  unsigned char cheatcode[ 16 ];
+  char cheatcode[ 16 ];
   int (*cheatfunc)( char * );
   bool allowmultiplayer;
   int next;
@@ -1517,6 +1521,7 @@ povs:
 
 void SetUpJoystickAxis(int joystick)
 {
+	(void) joystick;
 }
 
 bool joystick_poll( int joysticknum )

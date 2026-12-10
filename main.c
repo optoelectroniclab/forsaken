@@ -9,6 +9,8 @@
 #include "file.h"
 #include "net.h"
 #include "title.h"
+#include "eternity.h"
+#include "testkeys.h"
 #include "lua_common.h"
 #include "sfx.h"
 #include <SDL.h>
@@ -233,6 +235,36 @@ static bool ParseCommandLine(char* lpCmdLine)
 		{
 			QuickStart = QUICKSTART_Join;
 		}
+
+		// start an Eternity game directly
+		else if ( !strcasecmp( option, "Eternity" ) )
+		{
+			QuickStart = QUICKSTART_Eternity;
+		}
+
+#ifdef DEBUG_ON
+		// test drive: start Eternity and fly the player through the level ( eternity_test.c )
+		else if ( !strcasecmp( option, "EternityTour" ) )
+		{
+			QuickStart = QUICKSTART_Eternity;
+			EternityTour = true;
+		}
+
+		// tour without the quick start ( e.g. started from the menu with -TestKeys )
+		else if ( !strcasecmp( option, "EternityTourOnly" ) )
+		{
+			EternityTour = true;
+		}
+
+		// scripted key presses for unattended GUI tests ( testkeys.c )
+		else if ( !strcasecmp( option, "TestKeys" ) )
+		{
+			option = strtok( NULL, " " );
+			if( !option || !testkeys_init( option ) )
+				DebugPrintf( "invalid -TestKeys script\n" );
+			if( !option ) break;
+		}
+#endif
 
 		// set the ip address for game to join
 		else if ( !strcasecmp( option, "TCP" ) )

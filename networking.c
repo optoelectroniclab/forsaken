@@ -34,6 +34,7 @@
 #include "stats.h"
 #include "version.h"
 #include "net_tracker.h"
+#include "util.h"
 #include "timer.h"
 #include "oct2.h"
 
@@ -630,7 +631,7 @@ void NetworkGameUpdate()
 #else
 				FShortGlobalShip.Bank					= Ships[ WhoIAm ].Object.Bank;
 #endif
-				SendGameMessage(MSG_FUPDATE, 0, 0, 0, (BYTE)(Ships[WhoIAm].Object.Flags & SHIP_SecFire | SHIP_MulFire));
+				SendGameMessage(MSG_FUPDATE, 0, 0, 0, (BYTE)(Ships[WhoIAm].Object.Flags & ( SHIP_SecFire | SHIP_MulFire )));
 			}
 			else
 			{
@@ -657,7 +658,7 @@ void NetworkGameUpdate()
 				FVeryShortGlobalShip.Secondary			= SecondaryToFireLookup[ Ships[WhoIAm].Secondary ];
 				FVeryShortGlobalShip.PrimPowerLevel		= (BYTE) Ships[ WhoIAm ].PrimPowerLevel;
 				
-				SendGameMessage(MSG_VERYSHORTFUPDATE, 0, 0, 0, (BYTE)(Ships[WhoIAm].Object.Flags & SHIP_SecFire | SHIP_MulFire));
+				SendGameMessage(MSG_VERYSHORTFUPDATE, 0, 0, 0, (BYTE)(Ships[WhoIAm].Object.Flags & ( SHIP_SecFire | SHIP_MulFire )));
 			}
 			Ships[ WhoIAm ].Object.Flags &=  ~( SHIP_PrimFire | SHIP_SecFire | SHIP_MulFire );
 			Interval = NetUpdateInterval;
@@ -916,6 +917,7 @@ void	TeamGoalsSend( u_int16_t * TeamGoals )
 
 void	CreateShockwaveSend( u_int16_t OwnerShip, u_int16_t Owner, VECTOR * Pos, u_int16_t Group, float ShockwaveSize, BYTE Weapon )
 {
+	(void) OwnerShip;
 	float dist;
 	int i;
 
@@ -1581,12 +1583,10 @@ void EvaluateMessage( network_player_t * from, DWORD len , BYTE * MsgPnt )
     char				methodstr[256];
 	char				teamstr[256];
     LPSETTIMEMSG	lpSetTime;
-    LPREQTIMEMSG	lpReqTime;
 	VECTOR	Point;
 	VECTOR	Recoil;
 	VECTOR	Dir;
 	float	Force;
-	u_int16_t	Pickup;
 
 	switch (*MsgPnt)
 	{
@@ -1625,7 +1625,7 @@ void EvaluateMessage( network_player_t * from, DWORD len , BYTE * MsgPnt )
 
 	// check the size of the packet is proper for message type
 
-	if( RealPacketSize[*MsgPnt] != len )
+	if( RealPacketSize[*MsgPnt] != (int) len )
 	{
 		DebugPrintf("EvaluateMessage: from %s (%s:%d) dropping %s (%d) for invalid size of %d expected %d\n",
 			from->name, from->ip, from->port, msg_to_str(*MsgPnt), *MsgPnt, len, RealPacketSize[*MsgPnt]);
@@ -2020,8 +2020,8 @@ void EvaluateMessage( network_player_t * from, DWORD len , BYTE * MsgPnt )
 			Ships[ lpVeryShortFUpdate->WhoIAm ].Secondary = ConvSecToNormWeapon( Ships[ lpVeryShortFUpdate->WhoIAm ].Secondary );
 
 /* Added by DC 30/6/98 */
-			if( ( OldMode == DEATH_MODE ) && ( Ships[lpVeryShortFUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ||
-				( OldMode == NORMAL_MODE ) && ( Ships[lpVeryShortFUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) )
+			if( ( ( OldMode == DEATH_MODE ) && ( Ships[lpVeryShortFUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ) ||
+				( ( OldMode == NORMAL_MODE ) && ( Ships[lpVeryShortFUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ) )
 			{
 				ThrowOutRider( lpVeryShortFUpdate->WhoIAm );
 				PlayPannedSfx( SFX_BikeExplode, Ships[ lpVeryShortFUpdate->WhoIAm ].Object.Group , &Ships[lpVeryShortFUpdate->WhoIAm].Object.Pos, 0.0F );
@@ -2088,8 +2088,8 @@ void EvaluateMessage( network_player_t * from, DWORD len , BYTE * MsgPnt )
 			Ships[ lpGroupOnly_VeryShortFUpdate->WhoIAm ].Primary = ConvPrimToNormWeapon( Ships[ lpGroupOnly_VeryShortFUpdate->WhoIAm ].Primary );
 			Ships[ lpGroupOnly_VeryShortFUpdate->WhoIAm ].Secondary = ConvSecToNormWeapon( Ships[ lpGroupOnly_VeryShortFUpdate->WhoIAm ].Secondary );
 
-			if( ( OldMode == DEATH_MODE ) && ( Ships[lpGroupOnly_VeryShortFUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ||
-				( OldMode == NORMAL_MODE ) && ( Ships[lpGroupOnly_VeryShortFUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) )
+			if( ( ( OldMode == DEATH_MODE ) && ( Ships[lpGroupOnly_VeryShortFUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ) ||
+				( ( OldMode == NORMAL_MODE ) && ( Ships[lpGroupOnly_VeryShortFUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ) )
 			{
 				ThrowOutRider( lpGroupOnly_VeryShortFUpdate->WhoIAm );
 				PlayPannedSfx( SFX_BikeExplode, Ships[ lpGroupOnly_VeryShortFUpdate->WhoIAm ].Object.Group , &Ships[lpGroupOnly_VeryShortFUpdate->WhoIAm].Object.Pos, 0.0F );
@@ -2186,8 +2186,8 @@ void EvaluateMessage( network_player_t * from, DWORD len , BYTE * MsgPnt )
 					}
 #endif
 
-				if( ( OldMode == DEATH_MODE ) && ( Ships[lpVeryShortUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ||
-					( OldMode == NORMAL_MODE ) && ( Ships[lpVeryShortUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) )
+				if( ( ( OldMode == DEATH_MODE ) && ( Ships[lpVeryShortUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ) ||
+					( ( OldMode == NORMAL_MODE ) && ( Ships[lpVeryShortUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ) )
 				{
 					ThrowOutRider( lpVeryShortUpdate->WhoIAm );
 					PlayPannedSfx( SFX_BikeExplode, Ships[ lpVeryShortUpdate->WhoIAm ].Object.Group , &Ships[lpVeryShortUpdate->WhoIAm].Object.Pos, 0.0F );
@@ -2285,8 +2285,8 @@ void EvaluateMessage( network_player_t * from, DWORD len , BYTE * MsgPnt )
 					}
 #endif
 
-				if( ( OldMode == DEATH_MODE ) && ( Ships[lpUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ||
-					( OldMode == NORMAL_MODE ) && ( Ships[lpUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) )
+				if( ( ( OldMode == DEATH_MODE ) && ( Ships[lpUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ) ||
+					( ( OldMode == NORMAL_MODE ) && ( Ships[lpUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ) )
 				{
 					ThrowOutRider( lpUpdate->WhoIAm );
 					PlayPannedSfx( SFX_BikeExplode, Ships[ lpUpdate->WhoIAm ].Object.Group , &Ships[lpUpdate->WhoIAm].Object.Pos, 0.0F );
@@ -2361,8 +2361,8 @@ void EvaluateMessage( network_player_t * from, DWORD len , BYTE * MsgPnt )
 			Ships[ lpFUpdate->WhoIAm ].Primary = ConvPrimToNormWeapon( Ships[ lpFUpdate->WhoIAm ].Primary );
 			Ships[ lpFUpdate->WhoIAm ].Secondary = ConvSecToNormWeapon( Ships[ lpFUpdate->WhoIAm ].Secondary );
 
-			if( ( OldMode == DEATH_MODE ) && ( Ships[lpFUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ||
-				( OldMode == NORMAL_MODE ) && ( Ships[lpFUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) )
+			if( ( ( OldMode == DEATH_MODE ) && ( Ships[lpFUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ) ||
+				( ( OldMode == NORMAL_MODE ) && ( Ships[lpFUpdate->WhoIAm].Object.Mode == LIMBO_MODE ) ) )
 			{
 				ThrowOutRider( lpFUpdate->WhoIAm );
 				PlayPannedSfx( SFX_BikeExplode, Ships[ lpFUpdate->WhoIAm ].Object.Group , &Ships[lpFUpdate->WhoIAm].Object.Pos, 0.0F );
@@ -2530,10 +2530,10 @@ void EvaluateMessage( network_player_t * from, DWORD len , BYTE * MsgPnt )
 
 		lpDropPickup = (LPDROPPICKUPMSG)MsgPnt;
 #if DEBUG_PICKUPS
-		if( lpDropPickup->WhoIAm != (u_int16_t) -1 ) DebugPrintf( "PACKET OWNER '%s' : Init '%s', Owner '%s', ID %d\n", &Names[ lpDropPickup->WhoIAm ][ 0 ], Messages[ lpDropPickup->PickupInfo.Type ], &Names[ lpDropPickup->WhoIAm ][ 0 ], lpDropPickup->PickupInfo.IDCount );
+		if( lpDropPickup->WhoIAm != (BYTE) -1 ) DebugPrintf( "PACKET OWNER '%s' : Init '%s', Owner '%s', ID %d\n", &Names[ lpDropPickup->WhoIAm ][ 0 ], Messages[ lpDropPickup->PickupInfo.Type ], &Names[ lpDropPickup->WhoIAm ][ 0 ], lpDropPickup->PickupInfo.IDCount );
 		else DebugPrintf( "PACKET OWNER '%s' : Init '%s', No Owner, ID %d\n", &Names[ lpDropPickup->WhoIAm ][ 0 ], Messages[ lpDropPickup->PickupInfo.Type ], lpDropPickup->PickupInfo.IDCount );
 #endif
-	 	Pickup = InitOnePickup( &lpDropPickup->PickupInfo.Pos, lpDropPickup->PickupInfo.Group,
+	 	InitOnePickup( &lpDropPickup->PickupInfo.Pos, lpDropPickup->PickupInfo.Group,
 		 				   &lpDropPickup->PickupInfo.Dir, lpDropPickup->PickupInfo.Speed,
 		 				   lpDropPickup->PickupInfo.Type, lpDropPickup->WhoIAm,
 	 					   lpDropPickup->PickupInfo.IDCount, lpDropPickup->PickupInfo.RegenSlot,
@@ -2560,10 +2560,10 @@ void EvaluateMessage( network_player_t * from, DWORD len , BYTE * MsgPnt )
 		TempPickup.LifeCount = lpVeryShortDropPickup->PickupInfo.LifeCount;
 		TempPickup.TriggerMod = lpVeryShortDropPickup->PickupInfo.TriggerMod;
 #if DEBUG_PICKUPS
-		if( lpVeryShortDropPickup->WhoIAm != (u_int16_t) -1 ) DebugPrintf( "PACKET OWNER '%s' : Init '%s', Owner '%s', ID %d\n", &Names[ lpVeryShortDropPickup->WhoIAm ][ 0 ], Messages[ TempPickup.Type ], &Names[ lpVeryShortDropPickup->WhoIAm ][ 0 ], TempPickup.IDCount );
+		if( lpVeryShortDropPickup->WhoIAm != (BYTE) -1 ) DebugPrintf( "PACKET OWNER '%s' : Init '%s', Owner '%s', ID %d\n", &Names[ lpVeryShortDropPickup->WhoIAm ][ 0 ], Messages[ TempPickup.Type ], &Names[ lpVeryShortDropPickup->WhoIAm ][ 0 ], TempPickup.IDCount );
 		else DebugPrintf( "PACKET OWNER '%s' : Init '%s', No Owner, ID %d\n", &Names[ lpVeryShortDropPickup->WhoIAm ][ 0 ], Messages[ TempPickup.Type ], TempPickup.IDCount );
 #endif
-	 	Pickup = InitOnePickup( &TempPickup.Pos, TempPickup.Group,
+	 	InitOnePickup( &TempPickup.Pos, TempPickup.Group,
 		 				   &TempPickup.Dir, TempPickup.Speed,
 		 				   TempPickup.Type, lpVeryShortDropPickup->WhoIAm,
 	 					   TempPickup.IDCount, TempPickup.RegenSlot,
@@ -3278,7 +3278,7 @@ void EvaluateMessage( network_player_t * from, DWORD len , BYTE * MsgPnt )
 					// display my version number
 					AddColourMessageToQue(SystemMessageColour, "%s", YourVersion );
 					// send my version number back
-					strncpy( (char *)&QuickText.text, PXVersion , sizeof(PXVersion) );
+					strncpy( QuickText.text, PXVersion , sizeof(QuickText.text) - 1 );
 					SendGameMessage(MSG_TEXTMSG, 0, 0, TEXTMSGTYPE_QuickTaunt, 0);
 					QuickText.text[0] = 0; // clean message buffer
 				}
@@ -3389,7 +3389,6 @@ void EvaluateMessage( network_player_t * from, DWORD len , BYTE * MsgPnt )
 
     case MSG_REQTIME:
 
-		lpReqTime = (LPREQTIMEMSG)MsgPnt;
 		if( IsHost ) SetTime( Countdown_Float );
 		return;
 
@@ -3473,7 +3472,6 @@ void SendGameMessage( BYTE msg, network_player_t * to, BYTE ShipNum, BYTE Type, 
 
 	// text variables
 	int				MessageColour = GREEN;
-	char			VersionMessage[30];
 
 	// set flag sfx volume
 	FlagVolume = FlagSfxSlider.value / ( FlagSfxSlider.max / GLOBAL_MAX_SFX );
@@ -4143,7 +4141,6 @@ void SendGameMessage( BYTE msg, network_player_t * to, BYTE ShipNum, BYTE Type, 
 				{
 					// display my version number
 					AddColourMessageToQue(SystemMessageColour, "%s", YourVersion );
-					VersionMessage[0] = 0;
 				}
 				break;
 			case TEXTMSGTYPE_QuickTauntWhisper:

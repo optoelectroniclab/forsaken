@@ -10,6 +10,7 @@
 #define QUICKSTART_Start	1
 #define QUICKSTART_Join		2
 #define QUICKSTART_Notify	5
+#define QUICKSTART_Eternity	6
 
 #define ALLOWED_BIKETYPES	MAXBIKETYPES
 
@@ -207,8 +208,8 @@ enum
 
 typedef struct
 {
-	u_int8_t	*text;						// text string
-	u_int8_t	oldtext[MAX_TEXT_LENGTH];	// used for checking if text has changed
+	char	*text;						// text string
+	char	oldtext[MAX_TEXT_LENGTH];	// used for checking if text has changed
 	bool	highlight;					// item highlighted?
 	int		highlighttype;				// highlight type?
 	int		xmin;						// 
@@ -370,7 +371,7 @@ struct _MENUITEM
 	int		xmax;
 	int		ymax;
 	int		FrameNo;
-	u_int8_t *	StrPnt;
+	char *	StrPnt;
 	int		font;
 	int		highlightflags;
 	void *	Variable;
@@ -385,7 +386,7 @@ struct _MENUITEM
 
 struct _MENU
 {
-	u_int8_t *			Name;
+	char *			Name;
 	MenuFunc		FuncEntry;
 	MenuFunc		FuncExit;
 	MenuStatusFunc	MenuFuncDraw;
@@ -416,12 +417,12 @@ struct _LIST
 	int display_items;
 	int top_item;
 	int selected_item;
-	u_int8_t item[MAXLISTITEMS][64];
+	char item[MAXLISTITEMS][64];
 	int old_top_item;
 	int old_selected_item;
 	ListDeleteFunc FuncDelete;
 	ListInfoFunc FuncInfo;	// used to get info from a particular item
-	u_int8_t old_item[MAXLISTITEMS][64];
+	char old_item[MAXLISTITEMS][64];
 	bool Static;	// list is 'frozen' & awaiting event before allowing processing
 };
 

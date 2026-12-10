@@ -75,6 +75,10 @@ static int pushentity(lua_State *L, u_int16_t type, u_int16_t index)
 	lua_remove(L, -2);              \
 } while (0)
 
+/* VERT and NORMAL have the same x,y,z float layout as VECTOR */
+#define lua_pushvert(L, v)   lua_pushvector((L), (VECTOR *)(v))
+#define lua_pushnormal(L, v) lua_pushvector((L), (VECTOR *)(v))
+
 #define FIELD(f, type) do {             \
 	if (!strcmp(name, #f))              \
 	{                                   \
@@ -93,7 +97,6 @@ static int luaprimbull_index(lua_State *L)
 {
 	PRIMARYWEAPONBULLET *bullet;
 	const char *name;
-	int *id;
 	int bullidx = *((int *) luaL_checkudata(L, 1, "PRIMARYWEAPONBULLETIDX"));
 	bullet = &PrimBulls[bullidx];
 	name = luaL_checkstring(L, 2);
@@ -151,8 +154,8 @@ static int luaprimbull_index(lua_State *L)
 	FIELDPTR(ColStart, vector);
 	FIELD(ColDist, number);
 	FIELD(ColFlag, integer);
-	FIELDPTR(ColPoint, vector); /* VERT */
-	FIELDPTR(ColPointNormal, vector); /* NORMAL */
+	FIELDPTR(ColPoint, vert);
+	FIELDPTR(ColPointNormal, normal);
 	FIELD(ColGroup, integer);
 	FIELD(GroupImIn, integer);
 	FIELDPTR(Mat, matrix);
@@ -191,7 +194,6 @@ static int luasecbull_index(lua_State *L)
 {
 	SECONDARYWEAPONBULLET *bullet;
 	const char *name;
-	int *id;
 	int bullidx = *((int *) luaL_checkudata(L, 1, "SECONDARYWEAPONBULLETIDX"));
 	bullet = &SecBulls[bullidx];
 	name = luaL_checkstring(L, 2);
@@ -275,8 +277,8 @@ static int luasecbull_index(lua_State *L)
 	FIELD(ColDist, number);
 	FIELD(ColFlag, integer);
 	FIELD(ColGroup, integer);
-	FIELDPTR(ColPoint, vector); /* VERT */
-	FIELDPTR(ColPointNormal, vector); /* NORMAL */
+	FIELDPTR(ColPoint, vert);
+	FIELDPTR(ColPointNormal, normal);
 	FIELD(GroupImIn, integer);
 	FIELD(ModelNum, integer);
 	FIELD(ModelIndex, integer);

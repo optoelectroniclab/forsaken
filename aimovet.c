@@ -40,12 +40,10 @@ extern	bool ShowNode;
 void AI_AIR_MOVETOTARGET( register ENEMY * Enemy )
 {
 	OBJECT * TObject;
-	OBJECT * SObject;
 	NODE * TNode;
 	NODE * Node;
 	NODE * NewNode;
 
-	SObject = &Enemy->Object;
 
 	// Is it time to think???
 

@@ -77,6 +77,7 @@ bool LoadASinglePlayerGame( MENUITEM * Item )
 
 bool StartASinglePlayerGame( MENUITEM * Item )
 {
+	(void) Item;
 	int i;
 
 	PlayDemo = false;

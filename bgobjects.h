@@ -180,21 +180,21 @@ typedef struct BIKEINFO {
 typedef struct DOORTYPESFX {
 
 	int16_t		StartOpeningSoundFX;
-	int8_t	*	StartOpeningName;
+	char	*	StartOpeningName;
 	int16_t		OpeningSoundFX;
-	int8_t	*	OpeningName;
+	char	*	OpeningName;
 	int16_t		StartOpenSoundFX;
-	int8_t	*	StartOpenName;
+	char	*	StartOpenName;
 	int16_t		OpenSoundFX;
-	int8_t	*	OpenName;
+	char	*	OpenName;
 	int16_t		StartClosingSoundFX;
-	int8_t	*	StartClosingName;
+	char	*	StartClosingName;
 	int16_t		ClosingSoundFX;
-	int8_t	*	ClosingName;
+	char	*	ClosingName;
 	int16_t		StartClosedSoundFX;
-	int8_t	*	StartClosedName;
+	char	*	StartClosedName;
 	int16_t		ClosedSoundFX;
-	int8_t	*	ClosedName;
+	char	*	ClosedName;
 
 } DOORTYPESFX;
 
@@ -211,7 +211,7 @@ void KillAllBGObjects( void );
 void ChangeBGState( BGOBJECT * Object, u_int16_t OwnerType, u_int16_t Owner, int16_t How, float Damage );
 bool PreLoadBGOFiles( void );
 bool LoadBGOFiles( void );
-BGOBJECT * LoadBGObjectData( int8_t * Filename, int16_t Type, VECTOR * Pos, VECTOR * DirVector,
+BGOBJECT * LoadBGObjectData( char * Filename, int16_t Type, VECTOR * Pos, VECTOR * DirVector,
 							 VECTOR * UpVector, u_int16_t Group, int16_t OpenTrigMod, int16_t CloseTrigMod,
 							 int16_t ShotTrigMod, int16_t BumpTrigMod, int16_t EndTrigMod, int16_t OpenedBy,
 							 int16_t DestroyAtEnd, int16_t GenType, float Delay, int16_t Locked, int32_t PickupNeeded,

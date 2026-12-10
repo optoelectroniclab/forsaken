@@ -181,8 +181,8 @@ typedef struct ANI_ZONE_POLYGONAL {
 /*===================================================================
 	Prototypes
 ===================================================================*/
-bool PreLoadCompObj( int8_t * Filename, u_int16_t * BaseModel, bool LevelSpecific );
-COMP_OBJ * LoadCompObj( int8_t * Filename, VECTOR * Pos, VECTOR * Dir, u_int16_t Group,
+bool PreLoadCompObj( char * Filename, u_int16_t * BaseModel, bool LevelSpecific );
+COMP_OBJ * LoadCompObj( char * Filename, VECTOR * Pos, VECTOR * Dir, u_int16_t Group,
 					    float * OverallTime, float * MidTime, u_int16_t * BaseModel,
 						u_int16_t OwnerType, u_int16_t OwnerID );
 FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,

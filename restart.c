@@ -333,7 +333,7 @@ bool PreLoadRestartPoints( void )
 			RestartModel = NextNewModel;
 			TempModel = NextNewModel;
 
-			if( !PreLoadCompObj( RestartFilename, &TempModel, false ) )
+			if( !PreLoadCompObj( RestartFilename, (u_int16_t *) &TempModel, false ) )
 			{
 				Msg( "PreLoadRestart() Error preloading restart point\n" );
 				return( false );
@@ -439,7 +439,7 @@ bool LoadRestartPoints( void )
 				TempModel = RestartModel;
 
 				Comp = LoadCompObj( RestartFilename, &Pos, &DirVector, Int_Group, &OverallTime, &MidTime,
-									&TempModel, OWNER_BGOBJECT, Object->Index );
+									(u_int16_t *) &TempModel, OWNER_BGOBJECT, Object->Index );
 
 				if( !Comp )
 				{
@@ -623,7 +623,7 @@ void ProcessRestartPoints( void )
 {
 	RESTART		*	Object;
 	RESTART		*	NextObject;
-	float			StartTime, EndTime;
+	float	EndTime;
 
 	if( !ENABLE_RESTART ) return;
 
@@ -636,7 +636,6 @@ void ProcessRestartPoints( void )
 		switch( RestartType )
 		{
 			case RESTARTTYPE_MODEL:
-				StartTime = RestartSeqs[ Object->Sequence ].StartTime;
 				EndTime = RestartSeqs[ Object->Sequence ].EndTime;
 
 				switch( Object->Sequence )

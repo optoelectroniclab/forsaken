@@ -166,6 +166,7 @@ void RestoreDemoSettings( void );
 
 void SetUpGameSubType( int type )
 {
+	(void) type;
 	switch ( CTFSlider.value )
 	{
 	case CTF_MUST_CARRY:
@@ -329,6 +330,8 @@ void StartAHostSession ( MENUITEM * Item )
 						"select a different local port under network options." );
 			}
 			break;
+		default:
+			break;
 		}
 		PrintErrorMessage(error_str, 2, &MENU_NEW_CreateGame, 0);
 		return;
@@ -469,6 +472,7 @@ void StartAHostSession ( MENUITEM * Item )
 ===================================================================*/
 void GetPlayersInCurrentSession( MENUITEM *Item )
 {
+	(void) Item;
 	int i;
 
 	PlayersList.items = 0;
@@ -495,6 +499,7 @@ void GetPlayersInCurrentSession( MENUITEM *Item )
 ===================================================================*/
 void GoToSynchup ( MENUITEM * Item )
 {
+	(void) Item;
 
 	if( TeamGame )
 	{
@@ -526,6 +531,7 @@ void GoToSynchup ( MENUITEM * Item )
 ===================================================================*/
 void TeamGoToSynchup ( MENUITEM * Item )
 {
+	(void) Item;
 	PreSynchupStatus = MyGameStatus;
 	MyGameStatus = STATUS_WaitingToStartTeamGame;
 	MenuChangeEx( &MENU_NEW_GeneralLoading );
@@ -541,6 +547,7 @@ void TeamGoToSynchup ( MENUITEM * Item )
 ===================================================================*/
 void BailMultiplayer( MENU * Menu )
 {
+	(void) Menu;
 	MyGameStatus = STATUS_Left;
     if ( WhoIAm < MAX_PLAYERS )
 		SendGameMessage(MSG_STATUS, 0, 0, 0, 0);
@@ -558,6 +565,7 @@ void BailMultiplayerFrontEnd( MENU *Menu )
 
 void InitTeamLists( MENU *Menu )
 {
+	(void) Menu;
 	int i;
 
 	TeamList[0] = PlayersList;
@@ -581,6 +589,7 @@ void InitTeamLists( MENU *Menu )
 
 void InitExistingGameJoin( MENU *Menu )
 {
+	(void) Menu;
 	int i;
 	
 	InitTeamLists( NULL );
@@ -637,6 +646,7 @@ void InitTeamSelection( MENU *Menu )
 
 void CheckForMenuChange(int *dummy)
 {
+	(void) dummy;
 	if (TeamNumber[0] != 255)
 		MenuChange( &WatchTeamSelectionItem );
 
@@ -645,6 +655,7 @@ void CheckForMenuChange(int *dummy)
 
 void DistributeTeamsToLists(int *dummy)
 {
+	(void) dummy;
 	int team, player, num_players;
 	bool OkayToStart = true;
 	int16_t TeamScore[MAX_TEAMS];

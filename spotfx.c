@@ -90,7 +90,7 @@ bool LoadSpotFX( void )
 	int16_t		Count;
 	VECTOR		Pos, Dir, Up;
 	u_int16_t		Type, Group;
-	int8_t		Filename[ 256 ];
+	char		Filename[ 256 ];
 	char	*	NewExt = ".FX";
 	SPOTFX	*	SpotFX;
 	u_int16_t		GenType;
@@ -107,7 +107,7 @@ bool LoadSpotFX( void )
 	float		Speed;
 	int16_t		SFXType;
 	int16_t		i;
-	int8_t		SFXFilename[ 128 ];
+	char		SFXFilename[ 128 ];
 
 	Change_Ext( &LevelNames[ LevelNum ][ 0 ], &Filename[ 0 ], NewExt );
 
@@ -1251,6 +1251,7 @@ void CreateSpotFXFireSecondary( VECTOR * Pos, VECTOR * Dir, VECTOR * Up,
 void CreateSpotFXFirePrimary( VECTOR * Pos, VECTOR * Dir, VECTOR * Up,
 							    u_int16_t Group, u_int8_t Weapon, u_int16_t OwnerType, u_int16_t OwnerID )
 {
+	(void) OwnerType; (void) OwnerID;
 	VECTOR	TempVector = { 0.0F, 0.0F, 0.0F };
 
 	if( Weapon != (u_int8_t) -1 )
@@ -1385,6 +1386,7 @@ void CreateSpotFXNmeTrail( VECTOR * Pos, VECTOR * Dir, u_int16_t Group, u_int8_t
 ===================================================================*/
 void CreateSpotFXNmeGlow( VECTOR * Pos, VECTOR * Dir, u_int16_t Group, u_int8_t Red, u_int8_t Green, u_int8_t Blue )
 {
+	(void) Dir;
 	u_int16_t	FmPoly;
 
 	FmPoly = FindFreeFmPoly();
@@ -2225,6 +2227,7 @@ void CreateSpotFXBeardAfterburner( VECTOR * Pos, VECTOR * Dir, u_int16_t Group, 
 ===================================================================*/
 void CreateSpotFXBorgAfterburner( VECTOR * Pos, VECTOR * Dir, u_int16_t Group, float Speed )
 {
+	(void) Dir;
 	u_int16_t	FmPoly;
 	float	Size;
 
@@ -2265,6 +2268,7 @@ void CreateSpotFXBorgAfterburner( VECTOR * Pos, VECTOR * Dir, u_int16_t Group, f
 ===================================================================*/
 void CreateSpotFXSmallAfterburner( VECTOR * Pos, VECTOR * Dir, u_int16_t Group, float Speed )
 {
+	(void) Dir;
 	u_int16_t	FmPoly;
 	float	Size;
 

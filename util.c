@@ -60,9 +60,9 @@ void strtoupper(char *str)
 	}
 }
 
-void GetFilename( u_int8_t * Src, u_int8_t * Dest )
+void GetFilename( char * Src, char * Dest )
 {
-	u_int8_t	*	Char_Ptr;
+	char	*	Char_Ptr;
 
 	Char_Ptr = ( Src + strlen( Src ) ) -1;
 
@@ -84,9 +84,9 @@ void GetFilename( u_int8_t * Src, u_int8_t * Dest )
 	}
 }
 
-void Get_Ext( u_int8_t * Src, u_int8_t * Dest )
+void Get_Ext( char * Src, char * Dest )
 {
-	u_int8_t	*	Char_Ptr;
+	char	*	Char_Ptr;
 
 	Char_Ptr = ( Src + strlen( Src ) ) -1;
 
@@ -147,8 +147,8 @@ void DebugPrintf( const char * format, ... ) // timestamp prefix
 
 	struct timeb now;
 	ftime(&now);
-	sprintf( buf, "%ld.%.3d ",
-		now.time, now.millitm);
+	sprintf( buf, "%lld.%.3d ",
+		(long long) now.time, now.millitm);
 
 	buf2 = strchr(buf,0);
 	buf_length = sizeof(buf)-strlen(buf);

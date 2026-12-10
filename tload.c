@@ -338,7 +338,7 @@ int16_t	AddTexture( TLOADHEADER * Tloadheader , char * Name , u_int16_t ColourKe
 	Tloadheader->MipMap[i] = MipMap;
 	NamePnt = (char *) &Tloadheader->ImageFile[i];
 	while( ( *NamePnt++ = *Name++ ) != 0 );
-		Tloadheader->PlaceHolder[i] = false;
+	Tloadheader->PlaceHolder[i] = false;
 	Tloadheader->num_texture_files++;
 	return i;
 }
@@ -366,7 +366,7 @@ void GetLevelTexturePath( char * destination, char * file, char * level )
 	Change_Ext( file, new_file, ".PNG" );
 
 	// check for level folder override
-	sprintf(path,"data\\levels\\%s\\textures\\%s",level,new_file);
+	snprintf(path,sizeof(path),"data\\levels\\%s\\textures\\%s",level,new_file);
 	if( File_Exists( path ) )
 	{
 		strncpy(destination,path,256);
@@ -374,7 +374,7 @@ void GetLevelTexturePath( char * destination, char * file, char * level )
 	}
 
 	// use old textures if requested and available
-	sprintf(path,"data\\textures\\original\\%s",new_file);
+	snprintf(path,sizeof(path),"data\\textures\\original\\%s",new_file);
 	if( use_original_textures && File_Exists( path ) )
 	{
 		strncpy(destination,path,256);
@@ -382,7 +382,7 @@ void GetLevelTexturePath( char * destination, char * file, char * level )
 	}
 
 	// default to data/textures
-	sprintf(path,"data\\textures\\%s",new_file);
+	snprintf(path,sizeof(path),"data\\textures\\%s",new_file);
 	if( File_Exists( path ) )
 	{
 		strncpy(destination,path,256);
@@ -390,7 +390,7 @@ void GetLevelTexturePath( char * destination, char * file, char * level )
 	}
 
 	// we can't find it so set it to default for safety
-	strncpy(file,"data\\textures\\defaults.png",sizeof(destination));
+	strncpy(destination,"data\\textures\\defaults.png",256);
 	DebugPrintf("ERROR: GetTexturePath() could not find %s\n",new_file);
 }
 

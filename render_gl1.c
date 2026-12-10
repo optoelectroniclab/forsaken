@@ -40,12 +40,12 @@ bool FSLockIndexBuffer(RENDEROBJECT *renderObject, WORD **indices)
 
 bool FSLockVertexBuffer(RENDEROBJECT *renderObject, LVERTEX **verts)
 {(*verts) = renderObject->lpVertexBuffer; return true;}
-bool FSUnlockIndexBuffer(RENDEROBJECT *renderObject){return true;}
-bool FSUnlockVertexBuffer(RENDEROBJECT *renderObject){return true;}
+bool FSUnlockIndexBuffer(RENDEROBJECT *renderObject){ (void) renderObject;return true;}
+bool FSUnlockVertexBuffer(RENDEROBJECT *renderObject){ (void) renderObject;return true;}
 
 bool FSLockNormalBuffer(RENDEROBJECT *renderObject, NORMAL **normals)
 {(*normals) = renderObject->lpNormalBuffer; return true;}
-bool FSUnlockNormalBuffer(RENDEROBJECT *renderObject){return true;}
+bool FSUnlockNormalBuffer(RENDEROBJECT *renderObject){ (void) renderObject;return true;}
 
 bool FSCreateDynamic2dVertexBuffer(RENDEROBJECT *renderObject, int numVertices)
 {
@@ -103,7 +103,7 @@ void render_reset_lighting_variables( void )
 	render_lighting_env_whiteout = 0;
 }
 
-void do_water_effect( VECTOR * pos, COLOR * color )
+void do_water_effect( VECTOR * pos, u_int8_t * color ) // color = b,g,r,a bytes
 {
 	u_int32_t r,g,b;
 	int x,y,z;
@@ -136,7 +136,7 @@ void do_water_effect( VECTOR * pos, COLOR * color )
 	color[0] = (u_int8_t) b;
 }
 
-void do_whiteout_effect( VECTOR * pos, COLOR * color )
+void do_whiteout_effect( VECTOR * pos, u_int8_t * color ) // color = b,g,r,a bytes
 {
 	int x,y,z,intensity;
 	float seconds;
@@ -154,8 +154,9 @@ void do_whiteout_effect( VECTOR * pos, COLOR * color )
 	);
 	intensity += render_lighting_env_whiteout;
 	if(intensity > 255) intensity = 255;
-	*color &= 0xffff;
-	*color |= ( intensity << 24 ) + ( intensity << 16 );
+	// keep blue and green, set red and alpha to the intensity
+	color[2] = (u_int8_t) intensity;
+	color[3] = (u_int8_t) intensity;
 }
 
 extern XLIGHT * FirstLightVisible;

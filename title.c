@@ -57,6 +57,7 @@
 #include "file.h"
 #include "oct2.h"
 #include "tload.h"
+#include "eternity.h"
 
 
 #define MAX_SAVEGAME_SLOTS		16
@@ -270,14 +271,14 @@ extern  bool bIgnoreWM_SIZE;
 /*===================================================================
 		Mode changing stuff..
 ===================================================================*/
-LIST	ModeList = { 0 };
+LIST	ModeList = { .items = 0 };
 int		WhichMode[ MAXLISTITEMS ];
-SLIDER GammaSlider = {50, 300, 10, 100, 0, 0.0F, 0.0F, 0, false, NULL, NULL, SetGamma };
+SLIDER GammaSlider = { .min = 50, .max = 300, .step = 10, .value = 100, .oldvalue = 0, .dt = 0.0F, .timer = 0.0F, .poly = 0, .redraw_req = false, .FuncUser = NULL, .FuncSet = NULL, .FuncRefresh = SetGamma };
 
 /*===================================================================
 		Level changing stuff..
 ===================================================================*/
-LIST	LevelList = { 0 };
+LIST	LevelList = { .items = 0 };
 char SelectedLevel[128];
 char SelectedLevelText[MAX_LEVEL_TEXT_LENGTH];
 
@@ -289,11 +290,11 @@ char	MultiBtnText[] = "multiple buttons assigned";
 char	NoPOVText[] = "No POV selected";
 char	JoyMode1[] = "use the cursor keys to select an action, then press enter";
 char	JoyMode2[] = "Press a joystick button to assign to this action";
-LIST	JoystickList = { 0 };
+LIST	JoystickList = { .items = 0 };
 char    JoystickBtnText[64];
 char	AxisExtremeLeftText[64];
 char	AxisExtremeRightText[64];
-LIST ShipActionList = { 0 };
+LIST ShipActionList = { .items = 0 };
 typedef struct
 {
 	int type;
@@ -304,12 +305,12 @@ typedef struct
 #define BTNTYPE_POV 1
 int CurrentJoyPOV;
 int	CurrentJoyPOVDirection;
-LIST JoystickAxisList = { 0 };
-LIST AxisActionList = { 0 };
+LIST JoystickAxisList = { .items = 0 };
+LIST AxisActionList = { .items = 0 };
 bool AxisInvert = false;
 bool FineControl = false;
-SLIDER DeadzoneSlider = {0, 100, 5, 30 };
-SLIDER SensitivitySlider = {0, 100, 5, 50 };
+SLIDER DeadzoneSlider = { .min = 0, .max = 100, .step = 5, .value = 30 };
+SLIDER SensitivitySlider = { .min = 0, .max = 100, .step = 5, .value = 50 };
 SLIDER AxisSlider;
 SLIDER AxisActionSlider;
 int AxisMap[MAX_JOYSTICK_AXIS];
@@ -380,6 +381,7 @@ void InitMultiplayerHostVDUPeerPeer( MENU *Menu );
 void ExitMultiplayerHostVDUPeerPeer( MENU *Menu );
 void RedrawMultiplayerHostVDUPeerPeer( int * i );
 void InitSinglePlayerGame( MENU *Menu );
+void InitEternityGame( MENU *Menu );
 void InitTitleLoad( MENU *Menu );
 void ExitTitleLoad( MENU *Menu );
 void InitBikerName( char *name );
@@ -750,58 +752,58 @@ BYTE TeamNumber[MAX_PLAYERS];
 BYTE HostGamePlayersWhoIAm[ MAX_PLAYERS ];
 
 LIST TeamList[MAX_TEAMS];
-LIST LoadSavedGameList		= { 0 };
-LIST PlayersList					= { 0 };
-LIST PilotList						= { 0 };
-LIST HostPlayersList				= { 0 };
-LIST DemoList						= { 0, 8 };	// list of all demo file in the current dir...
-LIST BikeList						= { MAXBIKETYPES, 8, 0, 1, { "Lokasenna", "Beard", "L.A. Jay", "Ex-Cop", "Rex Hardy", "Foetoid", "Nim Soo Sun", "Nutta", "Sceptre", "Jo", "Cuvel Clark", "HK 5", "Nubia", "Mofisto", "Cerbero", "Slick", "FlyGirl" }, 0, 0 };
-LIST BikeComputerList			= { MAXBIKECOMPTYPES, 8, 0, 1, { "phil 3b", "brenda", "lani-1", "Lepracom", "Roadster" },  0, 0 };
-LIST TestList						= { 2, 12, 0, 0, { "test1", "test2" }, 0, 0 };
-LIST RoomList						= { 0, 10 };
+LIST LoadSavedGameList		= { .items = 0 };
+LIST PlayersList					= { .items = 0 };
+LIST PilotList						= { .items = 0 };
+LIST HostPlayersList				= { .items = 0 };
+LIST DemoList						= { .items = 0, .display_items = 8 };	// list of all demo file in the current dir...
+LIST BikeList						= { .items = MAXBIKETYPES, .display_items = 8, .top_item = 0, .selected_item = 1, .item = { "Lokasenna", "Beard", "L.A. Jay", "Ex-Cop", "Rex Hardy", "Foetoid", "Nim Soo Sun", "Nutta", "Sceptre", "Jo", "Cuvel Clark", "HK 5", "Nubia", "Mofisto", "Cerbero", "Slick", "FlyGirl" }, .old_top_item = 0, .old_selected_item = 0 };
+LIST BikeComputerList			= { .items = MAXBIKECOMPTYPES, .display_items = 8, .top_item = 0, .selected_item = 1, .item = { "phil 3b", "brenda", "lani-1", "Lepracom", "Roadster" }, .old_top_item = 0, .old_selected_item = 0 };
+LIST TestList						= { .items = 2, .display_items = 12, .top_item = 0, .selected_item = 0, .item = { "test1", "test2" }, .old_top_item = 0, .old_selected_item = 0 };
+LIST RoomList						= { .items = 0, .display_items = 10 };
 LIST *CurrentList					= NULL;
-TEXT DemoGameName			= { 0, 0, "yourdemo", NULL, MAX_DEMONAME_LENGTH, TypeFileName };
-TEXT TitlePlayerMessage		= { 0, 0, "", SendTitleMessage, MAXTEXTMSG, NULL };
-TEXT PilotNameInGame			= { 0, 0, DEFAULT_PLAYER_NAME, SetPilotNameInGame, MAX_PILOTNAME_LENGTH, TypeFileName };
-TEXT PilotName					= { 0, 0, DEFAULT_PLAYER_NAME, SetPilotName, MAX_PILOTNAME_LENGTH, TypeFileName };
-TEXT PilotReName				= { 0, 0, DEFAULT_PLAYER_NAME, RenamePilotName, MAX_PILOTNAME_LENGTH, TypeFileName };
-TEXT RoomName					= { 0, 0, "room", SetRoomName };
-TEXT MacroText1					= { 0, 0, LT_MacroText1/*"you ugly son of a bitch..."*/, SaveMacros };
-TEXT MacroText2					= { 0, 0, LT_MacroText2/*"Time to die..."*/, SaveMacros };
-TEXT MacroText3					= { 0, 0, LT_MacroText3/*"I will tear your soul apart..."*/, SaveMacros };
-TEXT MacroText4					= { 0, 0, "", NULL };
-TEXT QuickText					= { 0, 0, "", SendQuickText };
-TEXT QuickTextWhisper			= { 0, 0, "", SendQuickTextWhisper };
-TEXT local_port_str				= { 0, 0, "", NULL };
-TEXT host_port_str				= { 0, 0, "", NULL };
-TEXT GamesLength				= { 0, 0, "", NULL };
-TEXT TCPAddress					= { 0, 0, "", NULL};
+TEXT DemoGameName			= { .insert_pos = 0, .VDU_insert_pos = 0, .text = "yourdemo", .FuncSet = NULL, .limit_length = MAX_DEMONAME_LENGTH, .FuncType = TypeFileName };
+TEXT TitlePlayerMessage		= { .insert_pos = 0, .VDU_insert_pos = 0, .text = "", .FuncSet = SendTitleMessage, .limit_length = MAXTEXTMSG, .FuncType = NULL };
+TEXT PilotNameInGame			= { .insert_pos = 0, .VDU_insert_pos = 0, .text = DEFAULT_PLAYER_NAME, .FuncSet = SetPilotNameInGame, .limit_length = MAX_PILOTNAME_LENGTH, .FuncType = TypeFileName };
+TEXT PilotName					= { .insert_pos = 0, .VDU_insert_pos = 0, .text = DEFAULT_PLAYER_NAME, .FuncSet = SetPilotName, .limit_length = MAX_PILOTNAME_LENGTH, .FuncType = TypeFileName };
+TEXT PilotReName				= { .insert_pos = 0, .VDU_insert_pos = 0, .text = DEFAULT_PLAYER_NAME, .FuncSet = RenamePilotName, .limit_length = MAX_PILOTNAME_LENGTH, .FuncType = TypeFileName };
+TEXT RoomName					= { .insert_pos = 0, .VDU_insert_pos = 0, .text = "room", .FuncSet = SetRoomName };
+TEXT MacroText1					= { .insert_pos = 0, .VDU_insert_pos = 0, .text = LT_MacroText1/*"you ugly son of a bitch..."*/, .FuncSet = SaveMacros };
+TEXT MacroText2					= { .insert_pos = 0, .VDU_insert_pos = 0, .text = LT_MacroText2/*"Time to die..."*/, .FuncSet = SaveMacros };
+TEXT MacroText3					= { .insert_pos = 0, .VDU_insert_pos = 0, .text = LT_MacroText3/*"I will tear your soul apart..."*/, .FuncSet = SaveMacros };
+TEXT MacroText4					= { .insert_pos = 0, .VDU_insert_pos = 0, .text = "", .FuncSet = NULL };
+TEXT QuickText					= { .insert_pos = 0, .VDU_insert_pos = 0, .text = "", .FuncSet = SendQuickText };
+TEXT QuickTextWhisper			= { .insert_pos = 0, .VDU_insert_pos = 0, .text = "", .FuncSet = SendQuickTextWhisper };
+TEXT local_port_str				= { .insert_pos = 0, .VDU_insert_pos = 0, .text = "", .FuncSet = NULL };
+TEXT host_port_str				= { .insert_pos = 0, .VDU_insert_pos = 0, .text = "", .FuncSet = NULL };
+TEXT GamesLength				= { .insert_pos = 0, .VDU_insert_pos = 0, .text = "", .FuncSet = NULL };
+TEXT TCPAddress					= { .insert_pos = 0, .VDU_insert_pos = 0, .text = "", .FuncSet = NULL };
 TEXT OriginalText;
 
-SLIDER SensitivityXSlider				= { 0, 16, 1, 5, 0, 0.0F };
-SLIDER SensitivityYSlider				= { 0, 16, 1, 5, 0, 0.0F };
-SLIDER WaterDetailSlider				= { 1, 2, 1, 2, 0, 0.0F, 0, 0, false, NULL, SetWaterDetail };
-SLIDER NumPrimaryPickupsSlider		= { 1, (MAX_PLAYERS*2), 1, 1, 0, 0.0F, 0, 0, false, NULL, SetNumPrimaryPickups };
-SLIDER PacketsSlider						= { 1, 100, 1, 5, 0, 0.0F };
-SLIDER MyPacketsSlider						= { 1, 100, 1, 5, 0, 0.0F };
-SLIDER PseudoHostTimeoutSlider1	= { 1, 10, 1, 2, 0, 0.0F };
-SLIDER PseudoHostTimeoutSlider2	= { 1, 20, 1, 5, 0, 0.0F };
-SLIDER NumOfPlayersSlider				= { 1, MAX_PLAYERS, 1, 1, 0, 0.0F };
-SLIDER TimeLimit							= { 0, 30, 1, 0, 0, 0.0F };
-SLIDER MyTimeLimit							= { 0, 30, 1, 0, 0, 0.0F };
-SLIDER MaxPlayersSlider				= { 1, MAX_PLAYERS, 1, MAX_PLAYERS, 0, 0.0F };
-SLIDER MaxKillsSlider						= { 0, 255, 1, 0, 0, 0.0F };
-SLIDER GoalScoreSlider					= { 1, 10, 1, 5, 0, 0.0F };
-SLIDER BountyBonusSlider				= { 1, 30, 1, 10, 0, 0.0F };
-SLIDER CTFSlider							= { 0, CTF_MAX - 1, 1, CTF_STANDARD, -1, 0.0F, 0.0F, 0, false, CTF_Type };
-SLIDER DemoSpeed						= { 1, 16, 1, 8, 0, 0.0F };
-SLIDER SfxSlider							= { 0, 10, 1, 10, 0, 0.0F };
-SLIDER BikerSpeechSlider				= { 0, 10, 1, 8, 0, 0.0F };
-SLIDER BikeCompSpeechSlider			= { 0, 10, 1, 8, 0, 0.0F };
-SLIDER DemoEyesSelect				= { 0, MAX_PLAYERS, 1, 0, 0, 0.0F };
-SLIDER FlagSfxSlider						= { 0, 10, 1, 10, 0, 0.0F };
-SLIDER WatchPlayerSelect				= { 0, MAX_PLAYERS+1, 1, 0, 0, 0.0F }; // which player's pov to watch
-SLIDER TextScaleSlider				= { 0, 5, 1, 1, 0, 0.0F, 0.0F, 0, false, NULL, NULL, SetTextScale };
+SLIDER SensitivityXSlider				= { .min = 0, .max = 16, .step = 1, .value = 5, .oldvalue = 0, .dt = 0.0F };
+SLIDER SensitivityYSlider				= { .min = 0, .max = 16, .step = 1, .value = 5, .oldvalue = 0, .dt = 0.0F };
+SLIDER WaterDetailSlider				= { .min = 1, .max = 2, .step = 1, .value = 2, .oldvalue = 0, .dt = 0.0F, .timer = 0, .poly = 0, .redraw_req = false, .FuncUser = NULL, .FuncSet = SetWaterDetail };
+SLIDER NumPrimaryPickupsSlider		= { .min = 1, .max = (MAX_PLAYERS*2), .step = 1, .value = 1, .oldvalue = 0, .dt = 0.0F, .timer = 0, .poly = 0, .redraw_req = false, .FuncUser = NULL, .FuncSet = SetNumPrimaryPickups };
+SLIDER PacketsSlider						= { .min = 1, .max = 100, .step = 1, .value = 5, .oldvalue = 0, .dt = 0.0F };
+SLIDER MyPacketsSlider						= { .min = 1, .max = 100, .step = 1, .value = 5, .oldvalue = 0, .dt = 0.0F };
+SLIDER PseudoHostTimeoutSlider1	= { .min = 1, .max = 10, .step = 1, .value = 2, .oldvalue = 0, .dt = 0.0F };
+SLIDER PseudoHostTimeoutSlider2	= { .min = 1, .max = 20, .step = 1, .value = 5, .oldvalue = 0, .dt = 0.0F };
+SLIDER NumOfPlayersSlider				= { .min = 1, .max = MAX_PLAYERS, .step = 1, .value = 1, .oldvalue = 0, .dt = 0.0F };
+SLIDER TimeLimit							= { .min = 0, .max = 30, .step = 1, .value = 0, .oldvalue = 0, .dt = 0.0F };
+SLIDER MyTimeLimit							= { .min = 0, .max = 30, .step = 1, .value = 0, .oldvalue = 0, .dt = 0.0F };
+SLIDER MaxPlayersSlider				= { .min = 1, .max = MAX_PLAYERS, .step = 1, .value = MAX_PLAYERS, .oldvalue = 0, .dt = 0.0F };
+SLIDER MaxKillsSlider						= { .min = 0, .max = 255, .step = 1, .value = 0, .oldvalue = 0, .dt = 0.0F };
+SLIDER GoalScoreSlider					= { .min = 1, .max = 10, .step = 1, .value = 5, .oldvalue = 0, .dt = 0.0F };
+SLIDER BountyBonusSlider				= { .min = 1, .max = 30, .step = 1, .value = 10, .oldvalue = 0, .dt = 0.0F };
+SLIDER CTFSlider							= { .min = 0, .max = CTF_MAX - 1, .step = 1, .value = CTF_STANDARD, .oldvalue = -1, .dt = 0.0F, .timer = 0.0F, .poly = 0, .redraw_req = false, .FuncUser = CTF_Type };
+SLIDER DemoSpeed						= { .min = 1, .max = 16, .step = 1, .value = 8, .oldvalue = 0, .dt = 0.0F };
+SLIDER SfxSlider							= { .min = 0, .max = 10, .step = 1, .value = 10, .oldvalue = 0, .dt = 0.0F };
+SLIDER BikerSpeechSlider				= { .min = 0, .max = 10, .step = 1, .value = 8, .oldvalue = 0, .dt = 0.0F };
+SLIDER BikeCompSpeechSlider			= { .min = 0, .max = 10, .step = 1, .value = 8, .oldvalue = 0, .dt = 0.0F };
+SLIDER DemoEyesSelect				= { .min = 0, .max = MAX_PLAYERS, .step = 1, .value = 0, .oldvalue = 0, .dt = 0.0F };
+SLIDER FlagSfxSlider						= { .min = 0, .max = 10, .step = 1, .value = 10, .oldvalue = 0, .dt = 0.0F };
+SLIDER WatchPlayerSelect				= { .min = 0, .max = MAX_PLAYERS+1, .step = 1, .value = 0, .oldvalue = 0, .dt = 0.0F }; // which player's pov to watch
+SLIDER TextScaleSlider				= { .min = 0, .max = 5, .step = 1, .value = 1, .oldvalue = 0, .dt = 0.0F, .timer = 0.0F, .poly = 0, .redraw_req = false, .FuncUser = NULL, .FuncSet = NULL, .FuncRefresh = SetTextScale };
 
 bool ShowTeamInfo;
 bool MenuFrozen					= false;
@@ -871,14 +873,14 @@ int		AllowedBike[ ALLOWED_BIKETYPES ] =
 };
 
 #define BIKEFEATURESLIDER( VALUE1, VALUE2, VALUE3, VALUE4, VALUE5, VALUE6, VALUE7, VALUE8 ) \
-	{ 0, 10, 1, (VALUE1), 0, 0.0F, 0.0F, 0, false },\
-	{ 0, 10, 1, (VALUE2), 0, 0.0F, 0.0F, 0, false },\
-	{ 0, 10, 1, (VALUE3), 0, 0.0F, 0.0F, 0, false },\
-	{ 0, 10, 1, (VALUE4), 0, 0.0F, 0.0F, 0, false },\
-	{ 0, 10, 1, (VALUE5), 0, 0.0F, 0.0F, 0, false },\
-	{ 0, 10, 1, (VALUE6), 0, 0.0F, 0.0F, 0, false },\
-	{ 0, 10, 1, (VALUE7), 0, 0.0F, 0.0F, 0, false },\
-	{ 0, 10, 1, (VALUE8), 0, 0.0F, 0.0F, 0, false }
+	{ .min = 0, .max = 10, .step = 1, .value = (VALUE1) },\
+	{ .min = 0, .max = 10, .step = 1, .value = (VALUE2) },\
+	{ .min = 0, .max = 10, .step = 1, .value = (VALUE3) },\
+	{ .min = 0, .max = 10, .step = 1, .value = (VALUE4) },\
+	{ .min = 0, .max = 10, .step = 1, .value = (VALUE5) },\
+	{ .min = 0, .max = 10, .step = 1, .value = (VALUE6) },\
+	{ .min = 0, .max = 10, .step = 1, .value = (VALUE7) },\
+	{ .min = 0, .max = 10, .step = 1, .value = (VALUE8) }
 
 SLIDER BikeFeatureSlider[MAXBIKETYPES][8] = {
 	{BIKEFEATURESLIDER(  4,	 5,	 6, 10,	 5,	5, 10, 10)},	// Lokasenna
@@ -975,47 +977,47 @@ DEFKEY KDsend_speech = { &Config.send_speech, 0 };
 #endif
 
 #define KDEF( PAGE, X, Y, LABEL, KEY )\
-		{ (X) +-100, (Y),0, 0, 0, (LABEL), 0, 0, NULL, (void *)(PAGE), NULL, MenuItemDrawPageName, NULL, 0 },\
-		{ (X) + 208, (Y), 0, 0, 0, (LABEL), 0, 0, (void *)&(KEY), (void *)(PAGE), SelectKeyDef, DrawKeyDef, NULL, 0 }
+		{ (X) +-100, (Y),0, 0, 0, (LABEL), 0, 0, NULL, (void *)(PAGE), NULL, MenuItemDrawPageName, { NULL }, 0, 0 },\
+		{ (X) + 208, (Y), 0, 0, 0, (LABEL), 0, 0, (void *)&(KEY), (void *)(PAGE), SelectKeyDef, DrawKeyDef, { NULL }, 0, 0 }
 
 #define KEYDEF( X, Y, LABEL, KEY )\
-		{ (X) +   0, (Y),0, 0, 0, (LABEL), 0, 0, NULL, NULL, NULL, MenuItemDrawName, NULL, 0 },\
-		{ (X) + 128, (Y), 0, 0, 0, (LABEL), 0, 0, KEY.key[ 0 ], NULL, SelectKey, DrawKey, NULL, 0 },\
-		{ (X) + 198, (Y), 0, 0, 0, (LABEL), 0, 0, KEY.key[ 1 ], NULL, SelectKey, DrawKey , NULL, 0}
+		{ (X) +   0, (Y),0, 0, 0, (LABEL), 0, 0, NULL, NULL, NULL, MenuItemDrawName, { NULL }, 0, 0 },\
+		{ (X) + 128, (Y), 0, 0, 0, (LABEL), 0, 0, KEY.key[ 0 ], NULL, SelectKey, DrawKey, { NULL }, 0, 0 },\
+		{ (X) + 198, (Y), 0, 0, 0, (LABEL), 0, 0, KEY.key[ 1 ], NULL, SelectKey, DrawKey , { NULL }, 0, 0 }
 
 #define VDUKDEF( XMIN, YMIN, XMAX, YMAX, LABEL, KEY )\
-		{ XMIN, YMIN, XMAX, YMAX, 0 , (LABEL), FONT_Small, TEXTFLAG_CentreY, NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0 },\
-		{ XMAX + 3, YMIN, XMAX + 25, YMAX, 0, (LABEL), FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_CentreY, (void *)&(KEY), NULL, NULL, DrawFlatMenuKeyNum, NULL, 0 },\
-		{ XMAX + 30, YMIN, XMAX + 120, YMAX, 0, (LABEL), FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)&(KEY), NULL, SelectFlatMenuKey, DrawFlatMenuKey, NULL, 0 }
+		{ XMIN, YMIN, XMAX, YMAX, 0 , (LABEL), FONT_Small, TEXTFLAG_CentreY, NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },\
+		{ XMAX + 3, YMIN, XMAX + 25, YMAX, 0, (LABEL), FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_CentreY, (void *)&(KEY), NULL, NULL, DrawFlatMenuKeyNum, { NULL }, 0, 0 },\
+		{ XMAX + 30, YMIN, XMAX + 120, YMAX, 0, (LABEL), FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)&(KEY), NULL, SelectFlatMenuKey, DrawFlatMenuKey, { NULL }, 0, 0 }
 
 #define VDUKEYDEF( XMIN, YMIN, XMAX, YMAX, LABEL, KEY )\
-		{ XMIN, YMIN, XMAX, YMAX, 0 , (LABEL), FONT_Small, TEXTFLAG_CentreY, NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0 },\
-		{ XMAX + 5, YMIN, XMAX + 55, YMAX, 0, (LABEL), FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, KEY.key[ 0 ], NULL, SelectFlatMenuKey, DrawFlatMenuKey, NULL, 0 },\
-		{ XMAX + 60, YMIN, XMAX + 110, YMAX, 0, (LABEL), FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, KEY.key[ 1 ], NULL, SelectFlatMenuKey, DrawFlatMenuKey, NULL, 0 }
+		{ XMIN, YMIN, XMAX, YMAX, 0 , (LABEL), FONT_Small, TEXTFLAG_CentreY, NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },\
+		{ XMAX + 5, YMIN, XMAX + 55, YMAX, 0, (LABEL), FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, KEY.key[ 0 ], NULL, SelectFlatMenuKey, DrawFlatMenuKey, { NULL }, 0, 0 },\
+		{ XMAX + 60, YMIN, XMAX + 110, YMAX, 0, (LABEL), FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, KEY.key[ 1 ], NULL, SelectFlatMenuKey, DrawFlatMenuKey, { NULL }, 0, 0 }
 
 
 #define HELPKEY( X, Y, KEY, MSG )\
-		{ (X), (Y), 0, 0, 0, (MSG), 0, 0, NULL, (KEY), NULL, DrawHelpKey, NULL, 0 }
+		{ (X), (Y), 0, 0, 0, (MSG), 0, 0, NULL, (KEY), NULL, DrawHelpKey, { NULL }, 0, 0 }
 
 #define OLDMENUITEM( X, Y, STR, VAR, VAL, SELECTFUNC, DRAWFUNC )\
-		{ (X), (Y), 0, 0, 0, (STR), 0, 0, (VAR), (VAL), (SELECTFUNC), (DRAWFUNC), NULL, 0 }
+		{ (X), (Y), 0, 0, 0, (STR), 0, 0, (VAR), (VAL), (SELECTFUNC), (DRAWFUNC), { NULL }, 0, 0 }
 
 MENU	MENU_NotYet = {
 	"Not Implemented Yet", NULL, NULL, NULL, 0,
 	{
-		{ 200, 144, 0, 0, 0, "Go Back", 0, 0, NULL, NULL, MenuItemBack, MenuItemDrawName, NULL, 0 },
-		{ -1, -1, 0, 0, 0, "", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 }
+		{ 200, 144, 0, 0, 0, "Go Back", 0, 0, NULL, NULL, MenuItemBack, MenuItemDrawName, { NULL }, 0, 0 },
+		{ -1, -1, 0, 0, 0, "", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU MENU_NEW_BetweenLevels = {
 	"", PrepareNextLevelStart, NULL, NULL, 0,
 	{
-		{  0,  0, 200,  20, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_ForceFit, (void *)SelectedLevel, NULL, NULL, DrawFlatMenuName, NULL, 0  },
-		{ 36, 20, 164,  72, 0, "", 0, 0, NULL, NULL, NULL, LoadLevelPic, NULL, 0 },
-		{ 10, 80, 190, 155, 0, "", FONT_Small, TEXTFLAG_ForceFit , (void *)SelectedLevelText, NULL, NULL, DrawFlatMenuName, NULL, 0  },
+		{  0,  0, 200,  20, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_ForceFit, (void *)SelectedLevel, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		{ 36, 20, 164,  72, 0, "", 0, 0, NULL, NULL, NULL, LoadLevelPic, { NULL }, 0, 0 },
+		{ 10, 80, 190, 155, 0, "", FONT_Small, TEXTFLAG_ForceFit , (void *)SelectedLevelText, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
 
-		{ -1, -1,   0,   0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1,   0,   0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -1036,42 +1038,42 @@ char *GameCompleteAdditionalLevels			= LT_GameCompleteAdditionalLevels			/* "con
 MENU MENU_NEW_SpecialMessage = {
 	"", NULL, NULL, NULL, TITLE_TIMER_LowerHolopad,
 	{
-		{ 30,   0, 170, 150, 0, "", FONT_Medium, TEXTFLAG_CentreYBunched,  (void *)&GameCompleteText, NULL, NULL, DrawFlatMenuName, NULL, 0  },
-		{  0, 150, 200, 170, 0, LT_MENU_NEW_SpecialMessage0/*ok*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, AfterSpecialMessage, DrawFlatMenuItem, NULL, 0  },
+		{ 30,   0, 170, 150, 0, "", FONT_Medium, TEXTFLAG_CentreYBunched,  (void *)&GameCompleteText, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		{  0, 150, 200, 170, 0, LT_MENU_NEW_SpecialMessage0/*ok*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, AfterSpecialMessage, DrawFlatMenuItem, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU MENU_NEW_NumberOfSecretsEnemys = {
 	"", NULL, NULL, NULL, TITLE_TIMER_LowerHolopad,
 	{
-		{ 30,   0, 170,  50, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreYBunched,  (void *)&SecretsFoundText, NULL, NULL, DrawFlatMenuName, NULL, 0  },
-		{ 30,  50, 170, 100, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreYBunched,  (void *)&EnemiesKilledText, NULL, NULL, DrawFlatMenuName, NULL, 0  },
-		{ 30, 100, 170, 150, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreYBunched,  (void *)&TimeTakenText, NULL, NULL, DrawFlatMenuName, NULL, 0  },
-		{  0, 150, 200, 170, 0, LT_MENU_NEW_NumberOfSecretsEnemys0/*ok*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NextLevelOrGameComplete, DrawFlatMenuItem, NULL, 0  },
+		{ 30,   0, 170,  50, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreYBunched,  (void *)&SecretsFoundText, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		{ 30,  50, 170, 100, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreYBunched,  (void *)&EnemiesKilledText, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		{ 30, 100, 170, 150, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreYBunched,  (void *)&TimeTakenText, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		{  0, 150, 200, 170, 0, LT_MENU_NEW_NumberOfSecretsEnemys0/*ok*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NextLevelOrGameComplete, DrawFlatMenuItem, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU MENU_NEW_NumberOfGoldBars = {
 	"", SelectGoldBarModel, NULL, NULL, TITLE_TIMER_InterLevelPan,
 	{
-		{ 30,   0, 170, 150, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreYBunched,  (void *)&GoldBarsFoundText, NULL, NULL, DrawFlatMenuName, NULL, 0  },
-		{  0, 150, 200, 170, 0, LT_MENU_NEW_NumberOfGoldBars0/*ok*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, &MENU_NEW_NumberOfSecretsEnemys, MenuChange, DrawFlatMenuItem, NULL, 0  },
+		{ 30,   0, 170, 150, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreYBunched,  (void *)&GoldBarsFoundText, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		{  0, 150, 200, 170, 0, LT_MENU_NEW_NumberOfGoldBars0/*ok*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, &MENU_NEW_NumberOfSecretsEnemys, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU MENU_NEW_NumberOfCrystals = {
 	"", InitCrystalsFoundText, NULL, NULL, TITLE_TIMER_InterLevelPan,
 	{
-		{ 30,   0, 170, 150, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreYBunched,  (void *)&CrystalsFoundText, NULL, NULL, DrawFlatMenuName, NULL, 0  },
-		{  0, 150, 200, 170, 0, LT_MENU_NEW_NumberOfCrystals0/*ok*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, &MENU_NEW_NumberOfGoldBars, MenuChange, DrawFlatMenuItem, NULL, 0  },
+		{ 30,   0, 170, 150, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreYBunched,  (void *)&CrystalsFoundText, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		{  0, 150, 200, 170, 0, LT_MENU_NEW_NumberOfCrystals0/*ok*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, &MENU_NEW_NumberOfGoldBars, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -1083,42 +1085,68 @@ MENU	MENU_NEW_StartSinglePlayer = {
 
 		{  0,  0, 200, 20, 0,
 			LT_MENU_NEW_StartSinglePlayer0/*"single player Game"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
-			NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
+			NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 
 		{ 0, 50, 200, 50, 0,
 			LT_MENU_NEW_StartSinglePlayer2/*"select level"*/, FONT_Medium, TEXTFLAG_CentreY | TEXTFLAG_CentreX,
-			NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0 } ,
+			NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 } ,
 
 		{ 0, 90, 200, 50, 0,
 			"", /* level name */ FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY |
 											TEXTFLAG_AutoSelect | TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit,
-			(void *)SelectedLevel, NULL, InitLevelSelectVDU, DrawFlatMenuName, NULL, 0 } ,
+			(void *)SelectedLevel, NULL, InitLevelSelectVDU, DrawFlatMenuName, { NULL }, 0, 0 } ,
 
 		{ 0, 200, 200, 50, 0,
 			LT_MENU_NEW_StartSinglePlayer1/*"start"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
-			NULL, &MENU_NEW_BetweenLevels, MenuChange, DrawFlatMenuItem, NULL, 0 } ,
+			NULL, &MENU_NEW_BetweenLevels, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 } ,
 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
+	}
+};
+
+char EternityMenuText[ 128 ];
+
+MENU	MENU_NEW_StartEternity = {
+	"", InitEternityGame, NULL, NULL, TITLE_TIMER_NormalPanToRightVDU,
+	{
+
+		{  0,  0, 200, 20, 0,
+			"eternity", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
+			NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
+
+		{ 0, 50, 200, 50, 0,
+			"", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_ForceFit,
+			(void *)SelectedLevel, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 } ,
+
+		{ 10, 80, 190, 155, 0,
+			"", FONT_Small, TEXTFLAG_ForceFit,
+			(void *)EternityMenuText, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 } ,
+
+		{ 0, 200, 200, 50, 0,
+			LT_MENU_NEW_StartSinglePlayer1/*"start"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
+			NULL, &MENU_NEW_BetweenLevels, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 } ,
+
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_NEW_Error = {
 	"", NULL, NULL, NULL, 0,
 	{
-		{ 0,   0, 200, 150, 0, "", FONT_Small, TEXTFLAG_BottomY | TEXTFLAG_CentreX | TEXTFLAG_CentreY, (void *)ErrorMessage, NULL, NULL, DrawFlatMenuName, NULL, 0  },
-		{ 0, 150, 200, 170, 0, LT_MENU_NEW_Error0/*ok*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, MenuItemBackFromError, DrawFlatMenuItem, NULL, 0  },
+		{ 0,   0, 200, 150, 0, "", FONT_Small, TEXTFLAG_BottomY | TEXTFLAG_CentreX | TEXTFLAG_CentreY, (void *)ErrorMessage, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		{ 0, 150, 200, 170, 0, LT_MENU_NEW_Error0/*ok*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, MenuItemBackFromError, DrawFlatMenuItem, { NULL }, 0, 0 },
 						 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_NEW_Notify = {
 	"", NULL, NULL, NULL, TITLE_TIMER_PanToLeftVDU,
 	{
-		{ 0,   0, 200, 150, 0, "", FONT_Small, TEXTFLAG_BottomY | TEXTFLAG_CentreX | TEXTFLAG_CentreY, (void *)NotifyMessage, NULL, NULL, DrawFlatMenuName, NULL, 0  },
-		{ 0, 150, 200, 170, 0, LT_MENU_NEW_Error0/*ok*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, TitleReset, DrawFlatMenuItem, NULL, 0  },
+		{ 0,   0, 200, 150, 0, "", FONT_Small, TEXTFLAG_BottomY | TEXTFLAG_CentreX | TEXTFLAG_CentreY, (void *)NotifyMessage, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		{ 0, 150, 200, 170, 0, LT_MENU_NEW_Error0/*ok*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, TitleReset, DrawFlatMenuItem, { NULL }, 0, 0 },
 						 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -1126,114 +1154,115 @@ MENU	MENU_NEW_Notify = {
 MENU	MENU_NEW_GeneralLoading = {
 	"", NULL, NULL, NULL, 0,
 	{
-		{ 0, 0, 200, 150, 0, LT_MENU_NEW_GeneralLoading0/*loading..."*/, FONT_Medium, TEXTFLAG_BottomY | TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
+		{ 0, 0, 200, 150, 0, LT_MENU_NEW_GeneralLoading0/*loading..."*/, FONT_Medium, TEXTFLAG_BottomY | TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 						 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_NEW_HostWaitingToStart = {
 	"", InitHostWaitingToStart, BailMultiplayerFrontEnd, UpdateSessions, TITLE_TIMER_PanToLeftVDU,
 	{
-		{   0,   0, 200,  10, 0, LT_MENU_NEW_HostWaitingToStart0/*"waiting to start..."*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
-		{   5,  15,  90,  25, 0, LT_MENU_NEW_HostWaitingToStart1/*"start"*/, FONT_Medium, TEXTFLAG_CentreY,  NULL, &MENU_NEW_GeneralLoading, HostAboutToStart/*GoToSynchup*/, DrawFlatMenuItem, NULL, 0  },
-		{   5,  27, 100,  37, SLIDER_Value, LT_MENU_NEW_HostWaitingToStart3/*"Num of Players"*/, FONT_Small, TEXTFLAG_CentreY, &NumOfPlayersSlider, NULL, NULL, DrawFlatMenuSlider, NULL, 0 },
-		{   5,  40, 100, 125, 0, "", FONT_Small, TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, &PlayersList, NULL , NULL , DrawFlatMenuList, NULL, 0 } ,
-		{   5, 112, 200, 119, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[5], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{   5, 119, 200, 126, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[4], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{   5, 126, 200, 133, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[3], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{   5, 133, 200, 140, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[2], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{   5, 140, 200, 147, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[1], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{   5, 147, 200, 154, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[0], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
+		{   0,   0, 200,  10, 0, LT_MENU_NEW_HostWaitingToStart0/*"waiting to start..."*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{   5,  15,  90,  25, 0, LT_MENU_NEW_HostWaitingToStart1/*"start"*/, FONT_Medium, TEXTFLAG_CentreY,  NULL, &MENU_NEW_GeneralLoading, HostAboutToStart/*GoToSynchup*/, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{   5,  27, 100,  37, SLIDER_Value, LT_MENU_NEW_HostWaitingToStart3/*"Num of Players"*/, FONT_Small, TEXTFLAG_CentreY, &NumOfPlayersSlider, NULL, NULL, DrawFlatMenuSlider, { NULL }, 0, 0 },
+		{   5,  40, 100, 125, 0, "", FONT_Small, TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, &PlayersList, NULL , NULL , DrawFlatMenuList, { NULL }, 0, 0 } ,
+		{   5, 112, 200, 119, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[5], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{   5, 119, 200, 126, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[4], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{   5, 126, 200, 133, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[3], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{   5, 133, 200, 140, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[2], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{   5, 140, 200, 147, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[1], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{   5, 147, 200, 154, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[0], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
 
-		{   5, 160,  25, 160, 0, LT_MENU_NEW_HostWaitingToStart4/*"msg:"*/, FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TitlePlayerMessage, NULL ,SelectFlatMenutext , DrawFlatMenuText, NULL, 0 } ,
+		{   5, 160,  25, 160, 0, LT_MENU_NEW_HostWaitingToStart4/*"msg:"*/, FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TitlePlayerMessage, NULL ,SelectFlatMenutext , DrawFlatMenuText, { NULL }, 0, 0 } ,
 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_NEW_SelectLevel = {
 	"", LoadLevelText, KillLevelPic, NULL, 0,
 	{
-		{  0,  0, 200,  20, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_ForceFit, (void *)SelectedLevel, NULL, NULL, DrawFlatMenuName, NULL, 0  },
-		{ 30, 20, 168,  76, 0, "", 0, 0, NULL, NULL, NULL, LoadLevelPic, NULL, 0 },
-		{ 10, 84, 190, 155, 0, "", FONT_Small, TEXTFLAG_ForceFit , (void *)SelectedLevelText, NULL, NULL, DrawFlatMenuName, NULL, 0  },
+		{  0,  0, 200,  20, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_ForceFit, (void *)SelectedLevel, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		{ 30, 20, 168,  76, 0, "", 0, 0, NULL, NULL, NULL, LoadLevelPic, { NULL }, 0, 0 },
+		{ 10, 84, 190, 155, 0, "", FONT_Small, TEXTFLAG_ForceFit , (void *)SelectedLevelText, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
 	 
-		{ -1, -1, 0, 0, 0,"", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0,"", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
-MENUITEM SlowLevelSelectItem = { 0, 0, 0, 0, 0, "", 0, 0, NULL, &MENU_NEW_SelectLevel, NULL, NULL, NULL, 0 };
+MENUITEM SlowLevelSelectItem = { 0, 0, 0, 0, 0, "", 0, 0, NULL, &MENU_NEW_SelectLevel, NULL, NULL, { NULL }, 0, 0 };
 
 MENU	MENU_NEW_ValidPickups_Second_Page = {
 	"", NULL, NULL, NULL, TITLE_TIMER_PanToLeftVDU,
 	{
-		{  0,   0, 200,  20, 0, LT_MENU_NEW_ValidPickups0	/*"allowed pickups"*/,	FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,										NULL,	NULL,				DrawFlatMenuItem,	NULL, 0 },
+		{  0,   0, 200,  20, 0, LT_MENU_NEW_ValidPickups0	/*"allowed pickups"*/,	FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,										NULL,	NULL,				DrawFlatMenuItem, { NULL }, 0, 0 },
 		
-		{ 10,  28, 200,  36, 0, LT_MENU_NEW_ValidPickups24	/*"missiles"*/,			FONT_Small,		TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,										NULL,	NULL,				DrawFlatMenuItem,	NULL, 0 } ,
+		{ 10,  28, 200,  36, 0, LT_MENU_NEW_ValidPickups24	/*"missiles"*/,			FONT_Small,		TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,										NULL,	NULL,				DrawFlatMenuItem, { NULL }, 0, 0 } ,
 
-		{ 10,  44, 120,  52, 0, LT_MENU_NEW_ValidPickups6	/*mug*/,				FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Mugs ],				NULL,	SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10,  52, 120,  60, 0, LT_MENU_NEW_ValidPickups7	/*"solaris"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_HeatseakerPickup ],	NULL,	SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10,  60, 120,  68, 0, LT_MENU_NEW_ValidPickups8	/*"scatter"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Scatter ],			NULL,	SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10,  68, 120,  76, 0, LT_MENU_NEW_ValidPickups9	/*"gravgon"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Gravgon ],			NULL,	SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10,  76, 120,  84, 0, LT_MENU_NEW_ValidPickups10	/*"mfrl"*/,				FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Launcher ],			NULL,	SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10,  84, 120,  92, 0, LT_MENU_NEW_ValidPickups11	/*"titan"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_TitanStar ],			NULL,	SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10,  92, 120, 100, 0, LT_MENU_NEW_ValidPickups20	/*"thief missle"*/,		FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Thief ],				NULL,	SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
+		{ 10,  44, 120,  52, 0, LT_MENU_NEW_ValidPickups6	/*mug*/,				FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Mugs ],				NULL,	SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10,  52, 120,  60, 0, LT_MENU_NEW_ValidPickups7	/*"solaris"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_HeatseakerPickup ],	NULL,	SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10,  60, 120,  68, 0, LT_MENU_NEW_ValidPickups8	/*"scatter"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Scatter ],			NULL,	SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10,  68, 120,  76, 0, LT_MENU_NEW_ValidPickups9	/*"gravgon"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Gravgon ],			NULL,	SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10,  76, 120,  84, 0, LT_MENU_NEW_ValidPickups10	/*"mfrl"*/,				FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Launcher ],			NULL,	SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10,  84, 120,  92, 0, LT_MENU_NEW_ValidPickups11	/*"titan"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_TitanStar ],			NULL,	SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10,  92, 120, 100, 0, LT_MENU_NEW_ValidPickups20	/*"thief missle"*/,		FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Thief ],				NULL,	SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
 		
-		{ 10, 108, 200, 116, 0, LT_MENU_NEW_ValidPickups25	/*"mines"*/,			FONT_Small,		TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,										NULL,	NULL,				DrawFlatMenuItem,	NULL, 0 } ,
+		{ 10, 108, 200, 116, 0, LT_MENU_NEW_ValidPickups25	/*"mines"*/,			FONT_Small,		TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,										NULL,	NULL,				DrawFlatMenuItem, { NULL }, 0, 0 } ,
 
-		{ 10, 124, 120, 132, 0, LT_MENU_NEW_ValidPickups12	/*"purge mine"*/,		FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_PurgePickup ],		NULL,	SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10, 132, 120, 140, 0, LT_MENU_NEW_ValidPickups13	/*"pine mine"*/,		FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_PinePickup ],		NULL,	SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10, 140, 120, 148, 0, LT_MENU_NEW_ValidPickups14	/*"quantum mine"*/,		FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_QuantumPickup ],		NULL,	SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10, 148, 120, 156, 0, LT_MENU_NEW_ValidPickups21	/*"spider mine"*/,		FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_SpiderPod ],			NULL,	SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
+		{ 10, 124, 120, 132, 0, LT_MENU_NEW_ValidPickups12	/*"purge mine"*/,		FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_PurgePickup ],		NULL,	SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10, 132, 120, 140, 0, LT_MENU_NEW_ValidPickups13	/*"pine mine"*/,		FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_PinePickup ],		NULL,	SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10, 140, 120, 148, 0, LT_MENU_NEW_ValidPickups14	/*"quantum mine"*/,		FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_QuantumPickup ],		NULL,	SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10, 148, 120, 156, 0, LT_MENU_NEW_ValidPickups21	/*"spider mine"*/,		FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_SpiderPod ],			NULL,	SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
 		
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_NEW_ValidPickups = {
 	"", NULL, NULL, NULL, TITLE_TIMER_PanToLeftVDU,
 	{
-		{  0,   0, 200,  20, 0, LT_MENU_NEW_ValidPickups0				/*"allowed pickups"*/,	FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,										NULL,								NULL,				DrawFlatMenuItem,	NULL, 0 } ,
+		{  0,   0, 200,  20, 0, LT_MENU_NEW_ValidPickups0				/*"allowed pickups"*/,	FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,										NULL,								NULL,				DrawFlatMenuItem, { NULL }, 0, 0 } ,
 		
-		{ 10,  28, 200,  36, 0, LT_MENU_NEW_ValidPickups22				/*"primary weapons"*/,	FONT_Small,		TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,										NULL,								NULL,				DrawFlatMenuItem,	NULL, 0 } ,
-		{ 10,  44, 120,  52, 0, LT_MENU_NEW_ValidPickups1				/*"trojax"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Trojax ],				NULL,								SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10,  52, 120,  60, 0, LT_MENU_NEW_ValidPickups2				/*"pyrolite"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Pyrolite ],			NULL,								SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10,  60, 120,  68, 0, LT_MENU_NEW_ValidPickups3				/*"transpulse"*/,		FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Transpulse ],			NULL,								SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10,  68, 120,  76, 0, LT_MENU_NEW_ValidPickups4				/*"suss gun"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_SussGun ],				NULL,								SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10,  76, 120,  84, 0, LT_MENU_NEW_ValidPickups5				/*laser*/,				FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Laser ],				NULL,								SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
+		{ 10,  28, 200,  36, 0, LT_MENU_NEW_ValidPickups22				/*"primary weapons"*/,	FONT_Small,		TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,										NULL,								NULL,				DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 10,  44, 120,  52, 0, LT_MENU_NEW_ValidPickups1				/*"trojax"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Trojax ],				NULL,								SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10,  52, 120,  60, 0, LT_MENU_NEW_ValidPickups2				/*"pyrolite"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Pyrolite ],			NULL,								SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10,  60, 120,  68, 0, LT_MENU_NEW_ValidPickups3				/*"transpulse"*/,		FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Transpulse ],			NULL,								SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10,  68, 120,  76, 0, LT_MENU_NEW_ValidPickups4				/*"suss gun"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_SussGun ],				NULL,								SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10,  76, 120,  84, 0, LT_MENU_NEW_ValidPickups5				/*laser*/,				FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Laser ],				NULL,								SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
 		
-		{ 10,  92, 200, 100, 0, LT_MENU_NEW_ValidPickups23				/*"power-ups"*/,		FONT_Small,		TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,										NULL,								NULL,				DrawFlatMenuItem,	NULL, 0 } ,
-		{ 10, 108, 120, 116, 0, LT_MENU_NEW_ValidPickups15				/*"invulnerability"*/,	FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Inv ],					NULL,								SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10, 116, 120, 124, 0, LT_MENU_NEW_ValidPickups16				/*"nitro"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Nitro ],				NULL,								SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10, 124, 120, 132, 0, LT_MENU_NEW_ValidPickups17				/*"stealth mantle"*/,	FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Mantle ],				NULL,								SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10, 132, 120, 140, 0, LT_MENU_NEW_ValidPickups18				/*"orbit pulsar"*/,		FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Orb ],					NULL,								SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
-		{ 10, 140, 120, 148, 0, LT_MENU_NEW_ValidPickups19				/*"golden power pod"*/, FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_GoldenPowerPod ],		NULL,								SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 } ,
+		{ 10,  92, 200, 100, 0, LT_MENU_NEW_ValidPickups23				/*"power-ups"*/,		FONT_Small,		TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,										NULL,								NULL,				DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 10, 108, 120, 116, 0, LT_MENU_NEW_ValidPickups15				/*"invulnerability"*/,	FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Inv ],					NULL,								SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10, 116, 120, 124, 0, LT_MENU_NEW_ValidPickups16				/*"nitro"*/,			FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Nitro ],				NULL,								SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10, 124, 120, 132, 0, LT_MENU_NEW_ValidPickups17				/*"stealth mantle"*/,	FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Mantle ],				NULL,								SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10, 132, 120, 140, 0, LT_MENU_NEW_ValidPickups18				/*"orbit pulsar"*/,		FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_Orb ],					NULL,								SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10, 140, 120, 148, 0, LT_MENU_NEW_ValidPickups19				/*"golden power pod"*/, FONT_Small,		TEXTFLAG_CentreY,						&MyPickupValid[ PICKUP_GoldenPowerPod ],		NULL,								SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
 		
-		{ 10, 156, 120, 164, 0, LT_MENU_NEW_MoreMultiplayerOptions22	/*"next page"*/,		FONT_Small,		TEXTFLAG_CentreY,						NULL,										&MENU_NEW_ValidPickups_Second_Page, MenuChange,			DrawFlatMenuItem,	NULL, 0 } ,
+		{ 10, 156, 120, 164, 0, LT_MENU_NEW_MoreMultiplayerOptions22	/*"next page"*/,		FONT_Small,		TEXTFLAG_CentreY,						NULL,										&MENU_NEW_ValidPickups_Second_Page, MenuChange,			DrawFlatMenuItem, { NULL }, 0, 0 } ,
 		
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
-/*
+#if 0 // unused menu
 MENU	MENU_NEW_MoreMultiplayerOptions = {
 	"", NULL, NULL, NULL, TITLE_TIMER_PanToLeftVDU,
 	{
 		{  0,   0, 200,  20, 0,				"Other options",													FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,		NULL,						NULL,					NULL,						DrawFlatMenuItem,		NULL, 0 } ,
 
-		{ 10,  86, 100,  93, 0,				LT_MENU_NEW_MoreMultiplayerOptions7  /* "bike exhausts"          , FONT_Small,  TEXTFLAG_CentreY,							&BikeExhausts,				NULL,					SelectFlatMenuToggle,		DrawFlatMenuToggle,		NULL, 0 } ,
-		{ 10,  93, 100, 100, 0,				LT_MENU_NEW_MoreMultiplayerOptions8  /* "bright bikes"           , FONT_Small,  TEXTFLAG_CentreY,							&MyBrightShips,				NULL,					SelectFlatMenuToggle,		DrawFlatMenuToggle,		NULL, 0 } ,
+		{ 10,  86, 100,  93, 0,				LT_MENU_NEW_MoreMultiplayerOptions7  // "bike exhausts"          , FONT_Small,  TEXTFLAG_CentreY,							&BikeExhausts,				NULL,					SelectFlatMenuToggle,		DrawFlatMenuToggle,		NULL, 0 } ,
+		{ 10,  93, 100, 100, 0,				LT_MENU_NEW_MoreMultiplayerOptions8  // "bright bikes"           , FONT_Small,  TEXTFLAG_CentreY,							&MyBrightShips,				NULL,					SelectFlatMenuToggle,		DrawFlatMenuToggle,		NULL, 0 } ,
 		
-		{  10, 116,  85, 116, 0,			LT_MENU_NEW_MoreMultiplayerOptions14/*"demo"        , FONT_Small,		TEXTFLAG_CentreY,													&RecordDemo,						NULL,								SelectFlatMenuToggle,	DrawFlatMenuToggle,		NULL, 0 } ,
+		{  10, 116,  85, 116, 0,			LT_MENU_NEW_MoreMultiplayerOptions14//"demo"        , FONT_Small,		TEXTFLAG_CentreY,													&RecordDemo,						NULL,								SelectFlatMenuToggle,	DrawFlatMenuToggle,		NULL, 0 } ,
 
 		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
 	}
 };
-*/
+#endif
 
 void GameTypeRefresh( int * i )
 {
+	(void) i;
 	BountyBonusInterval = ( BountyBonus ) ? BountyBonusSlider.value : 0;
 }
 
@@ -1241,41 +1270,41 @@ MENU MENU_NEW_GameType = {
 	"",NULL,NULL,GameTypeRefresh,TITLE_TIMER_PanToLeftVDU,
 	{		
 
-		{   0,   0, 200,   0, 0,	LT_MENU_NEW_CreateGame8  /*"game type"*/,				FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0 } ,
+		{   0,   0, 200,   0, 0,	LT_MENU_NEW_CreateGame8  /*"game type"*/,				FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 } ,
 
-		{  10,   8, 200,  16, 0,	LT_MENU_NEW_CreateGame9	 /*"free for all"*/,			FONT_Small,		TEXTFLAG_CentreY,	&GameType,	(void *)GAME_Normal,		SelectFlatRadioButton,	DrawFlatRadioButton,	NULL, 0 } ,
-		{  10,  16, 200,  24, 0,	LT_MENU_NEW_CreateGame10 /*"team game"*/,				FONT_Small,		TEXTFLAG_CentreY,	&GameType,	(void *)GAME_Team,			SelectFlatRadioButton,	DrawFlatRadioButton,	NULL, 0 } ,
-		{  10,  24, 200,  32, 0,	LT_MENU_NEW_CreateGame11 /*"capture the flag"*/,		FONT_Small,		TEXTFLAG_CentreY,	&GameType,	(void *)GAME_CTF,			SelectFlatRadioButton,	DrawFlatRadioButton,	NULL, 0 } ,
-		{  10,  32, 200,  40, 0,	LT_MENU_NEW_CreateGame12 /*"flag chase"*/,				FONT_Small,		TEXTFLAG_CentreY,	&GameType,	(void *)GAME_FlagChase,	SelectFlatRadioButton,	DrawFlatRadioButton,	NULL, 0 } ,
-		{  10,  40, 200,  48, 0,	LT_MENU_NEW_CreateGame13 /*"bounty hunt"*/,				FONT_Small,		TEXTFLAG_CentreY,	&GameType,	(void *)GAME_BountyHunt,	SelectFlatRadioButton,	DrawFlatRadioButton,	NULL, 0 } ,
-		{  10,  48, 200,  56, 0,	LT_MENU_NEW_CreateGame14 /*"Team bounty hunt"*/,		FONT_Small,		TEXTFLAG_CentreY,	&GameType,	(void *)GAME_TeamBountyHunt,	SelectFlatRadioButton,	DrawFlatRadioButton,	NULL, 0 } ,
+		{  10,   8, 200,  16, 0,	LT_MENU_NEW_CreateGame9	 /*"free for all"*/,			FONT_Small,		TEXTFLAG_CentreY,	&GameType,	(void *)GAME_Normal,		SelectFlatRadioButton,	DrawFlatRadioButton, { NULL }, 0, 0 } ,
+		{  10,  16, 200,  24, 0,	LT_MENU_NEW_CreateGame10 /*"team game"*/,				FONT_Small,		TEXTFLAG_CentreY,	&GameType,	(void *)GAME_Team,			SelectFlatRadioButton,	DrawFlatRadioButton, { NULL }, 0, 0 } ,
+		{  10,  24, 200,  32, 0,	LT_MENU_NEW_CreateGame11 /*"capture the flag"*/,		FONT_Small,		TEXTFLAG_CentreY,	&GameType,	(void *)GAME_CTF,			SelectFlatRadioButton,	DrawFlatRadioButton, { NULL }, 0, 0 } ,
+		{  10,  32, 200,  40, 0,	LT_MENU_NEW_CreateGame12 /*"flag chase"*/,				FONT_Small,		TEXTFLAG_CentreY,	&GameType,	(void *)GAME_FlagChase,	SelectFlatRadioButton,	DrawFlatRadioButton, { NULL }, 0, 0 } ,
+		{  10,  40, 200,  48, 0,	LT_MENU_NEW_CreateGame13 /*"bounty hunt"*/,				FONT_Small,		TEXTFLAG_CentreY,	&GameType,	(void *)GAME_BountyHunt,	SelectFlatRadioButton,	DrawFlatRadioButton, { NULL }, 0, 0 } ,
+		{  10,  48, 200,  56, 0,	LT_MENU_NEW_CreateGame14 /*"Team bounty hunt"*/,		FONT_Small,		TEXTFLAG_CentreY,	&GameType,	(void *)GAME_TeamBountyHunt,	SelectFlatRadioButton,	DrawFlatRadioButton, { NULL }, 0, 0 } ,
 
-		{  10,  68, 200,  68, 0,			"Game Type Options",												FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,		NULL,						NULL,					NULL,						DrawFlatMenuItem,		NULL, 0 } ,
+		{  10,  68, 200,  68, 0,			"Game Type Options",												FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,		NULL,						NULL,					NULL,						DrawFlatMenuItem, { NULL }, 0, 0 } ,
 
-		{  10,  92, 120,  92, 0,			LT_MENU_NEW_MoreMultiplayerOptions10 /* "Bounty bonus"           */, FONT_Small, TEXTFLAG_CentreY,							&BountyBonus,				NULL,					SelectFlatMenuToggle,		DrawFlatMenuToggle,		NULL, 0 } ,
-		{  10, 100, 120, 100, SLIDER_Value,	LT_MENU_NEW_MoreMultiplayerOptions12 /* "bounty bonus interval"  */, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&BountyBonusSlider,			NULL,					SelectSlider,				DrawFlatMenuSlider,		NULL, 0 } ,
-		{  10, 108, 120, 108, SLIDER_Value,	LT_MENU_NEW_MoreMultiplayerOptions11 /* "flag capture score"     */, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&GoalScoreSlider,			NULL,					SelectSlider,				DrawFlatMenuSlider,		NULL, 0 } ,
-		{  10, 116, 120, 116, SLIDER_User,	LT_MENU_NEW_MoreMultiplayerOptions13 /* "own flag rule"          */, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&CTFSlider,					NULL,					SelectSlider,				DrawFlatMenuSlider,		NULL, 0 } ,
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{  10,  92, 120,  92, 0,			LT_MENU_NEW_MoreMultiplayerOptions10 /* "Bounty bonus"           */, FONT_Small, TEXTFLAG_CentreY,							&BountyBonus,				NULL,					SelectFlatMenuToggle,		DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{  10, 100, 120, 100, SLIDER_Value,	LT_MENU_NEW_MoreMultiplayerOptions12 /* "bounty bonus interval"  */, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&BountyBonusSlider,			NULL,					SelectSlider,				DrawFlatMenuSlider, { NULL }, 0, 0 } ,
+		{  10, 108, 120, 108, SLIDER_Value,	LT_MENU_NEW_MoreMultiplayerOptions11 /* "flag capture score"     */, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&GoalScoreSlider,			NULL,					SelectSlider,				DrawFlatMenuSlider, { NULL }, 0, 0 } ,
+		{  10, 116, 120, 116, SLIDER_User,	LT_MENU_NEW_MoreMultiplayerOptions13 /* "own flag rule"          */, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&CTFSlider,					NULL,					SelectSlider,				DrawFlatMenuSlider, { NULL }, 0, 0 } ,
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU MENU_NEW_NetworkOptions = {
 	"", NULL, NULL, NULL, TITLE_TIMER_PanToLeftVDU,
 	{
-		{  0, 16, 200, 16, 0,			"Network Options",															FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0 } ,
+		{  0, 16, 200, 16, 0,			"Network Options",															FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 } ,
 
-		{ 10, 32,  85, 32, 0,			LT_MENU_NEW_MoreMultiplayerOptions2/*"short packets"*/,						FONT_Small,	TEXTFLAG_CentreY,							&MyUseShortPackets,			NULL,						SelectFlatMenuToggle,	DrawFlatMenuToggle,		NULL, 0 } ,
-		{ 10, 40,  85, 40, SLIDER_Value,LT_MENU_NEW_MoreMultiplayerOptions4/*"packet rate"*/,						FONT_Small,	TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,		&MyPacketsSlider,				NULL,						SelectSlider,			DrawFlatMenuSlider,		NULL, 0 } ,
+		{ 10, 32,  85, 32, 0,			LT_MENU_NEW_MoreMultiplayerOptions2/*"short packets"*/,						FONT_Small,	TEXTFLAG_CentreY,							&MyUseShortPackets,			NULL,						SelectFlatMenuToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 10, 40,  85, 40, SLIDER_Value,LT_MENU_NEW_MoreMultiplayerOptions4/*"packet rate"*/,						FONT_Small,	TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,		&MyPacketsSlider,				NULL,						SelectSlider,			DrawFlatMenuSlider, { NULL }, 0, 0 } ,
 
-		{ 10, 56,  85, 56, 0,			LT_MENU_NEW_MoreMultiplayerOptions1a /*target collision perspective"*/,		FONT_Small, TEXTFLAG_CentreY,							&MyColPerspective,			(void *)COLPERS_Descent,	SelectFlatRadioButton,	DrawFlatRadioButton,	NULL, 0 } ,
-		{ 10, 64,  85, 64, 0,			LT_MENU_NEW_MoreMultiplayerOptions2a /*"shooter collision perspective"*/,	FONT_Small, TEXTFLAG_CentreY,							&MyColPerspective,			(void *)COLPERS_Forsaken,	SelectFlatRadioButton,	DrawFlatRadioButton,	NULL, 0 } ,
+		{ 10, 56,  85, 56, 0,			LT_MENU_NEW_MoreMultiplayerOptions1a /*target collision perspective"*/,		FONT_Small, TEXTFLAG_CentreY,							&MyColPerspective,			(void *)COLPERS_Descent,	SelectFlatRadioButton,	DrawFlatRadioButton, { NULL }, 0, 0 } ,
+		{ 10, 64,  85, 64, 0,			LT_MENU_NEW_MoreMultiplayerOptions2a /*"shooter collision perspective"*/,	FONT_Small, TEXTFLAG_CentreY,							&MyColPerspective,			(void *)COLPERS_Forsaken,	SelectFlatRadioButton,	DrawFlatRadioButton, { NULL }, 0, 0 } ,
 
-		{ 10, 78,  85, 78, 0,			"enable tracker",															FONT_Small, TEXTFLAG_CentreY,							&tracker_enabled,			NULL,						SelectFlatMenuToggle,	DrawFlatMenuToggle,		NULL, 0 } ,
+		{ 10, 78,  85, 78, 0,			"enable tracker",															FONT_Small, TEXTFLAG_CentreY,							&tracker_enabled,			NULL,						SelectFlatMenuToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
 
-		{ 10, 88,  85, 88, 0,			"local port",																FONT_Small,	TEXTFLAG_ForceFit | TEXTFLAG_CentreY,		&local_port_str,			NULL,						SelectFlatMenutext,		DrawFlatMenuText,		NULL, 0 } ,
+		{ 10, 88,  85, 88, 0,			"local port",																FONT_Small,	TEXTFLAG_ForceFit | TEXTFLAG_CentreY,		&local_port_str,			NULL,						SelectFlatMenutext,		DrawFlatMenuText, { NULL }, 0, 0 } ,
 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -1289,54 +1318,54 @@ MENU	MENU_NEW_CreateGame = {
 	TITLE_TIMER_PanToLeftVDU,
 
 	{
-		{   0,  15, 200,  15, 0,			LT_MENU_NEW_CreateGame0  /*"Create Multiplayer Game"*/, FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,								NULL,								NULL,								NULL,					DrawFlatMenuItem,		NULL, 0 } ,
-		{  10,  36,  90,  36, 0,			LT_MENU_NEW_CreateGame1  /*"Start game"*/,				FONT_Small,		TEXTFLAG_CentreY,													NULL,								&MENU_NEW_HostWaitingToStart,		StartAHostSession,		DrawFlatMenuItem,		NULL, 0 } ,
+		{   0,  15, 200,  15, 0,			LT_MENU_NEW_CreateGame0  /*"Create Multiplayer Game"*/, FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,								NULL,								NULL,								NULL,					DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{  10,  36,  90,  36, 0,			LT_MENU_NEW_CreateGame1  /*"Start game"*/,				FONT_Small,		TEXTFLAG_CentreY,													NULL,								&MENU_NEW_HostWaitingToStart,		StartAHostSession,		DrawFlatMenuItem, { NULL }, 0, 0 } ,
 
-		{  10,  51,  85,  51, 0,			LT_MENU_NEW_CreateGame8  /*"game type"*/,				FONT_Small,		TEXTFLAG_CentreY,													NULL,								&MENU_NEW_GameType,					MenuChange,				DrawFlatMenuItem,		NULL, 0 } ,
-		{  90,  51, 200,  51, 0,			"",														FONT_Small,		TEXTFLAG_CentreY | TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit,	(void *)GameTypeName,				NULL,								NULL,					DrawFlatMenuName,		NULL, 0 } ,
+		{  10,  51,  85,  51, 0,			LT_MENU_NEW_CreateGame8  /*"game type"*/,				FONT_Small,		TEXTFLAG_CentreY,													NULL,								&MENU_NEW_GameType,					MenuChange,				DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{  90,  51, 200,  51, 0,			"",														FONT_Small,		TEXTFLAG_CentreY | TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit,	(void *)GameTypeName,				NULL,								NULL,					DrawFlatMenuName, { NULL }, 0, 0 } ,
 
-		{  10,  59,  50,  59, 0,			LT_MENU_NEW_CreateGame4  /*"level"*/,					FONT_Small,		TEXTFLAG_CentreY | TEXTFLAG_AutoSelect,								NULL,								NULL,								InitLevelSelectVDU,		DrawFlatMenuItem,		NULL, 0 } ,
-		{  90,  59, 200,  59, 0,			"",														FONT_Small,		TEXTFLAG_CentreY | TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit,	(void *)SelectedLevel,				NULL,								NULL,					DrawFlatMenuName,		NULL, 0 } ,
+		{  10,  59,  50,  59, 0,			LT_MENU_NEW_CreateGame4  /*"level"*/,					FONT_Small,		TEXTFLAG_CentreY | TEXTFLAG_AutoSelect,								NULL,								NULL,								InitLevelSelectVDU,		DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{  90,  59, 200,  59, 0,			"",														FONT_Small,		TEXTFLAG_CentreY | TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit,	(void *)SelectedLevel,				NULL,								NULL,					DrawFlatMenuName, { NULL }, 0, 0 } ,
 
-		{  10,  75,  85,  75, SLIDER_Value, LT_MENU_NEW_CreateGame5  /*"player limit"*/,			FONT_Small,		TEXTFLAG_CentreY | TEXTFLAG_AutoSelect,								&MaxPlayersSlider,					NULL,								SelectSlider,			DrawFlatMenuSlider,		NULL, 0 } ,
-		{  10,  83,  85,  83, SLIDER_Value, LT_MENU_NEW_CreateGame6  /*"score limit"*/,				FONT_Small,		TEXTFLAG_CentreY | TEXTFLAG_AutoSelect,								&MaxKillsSlider,					NULL,								SelectSlider,			DrawFlatMenuSlider,		NULL, 0 } ,
-		{  10,  91,  85,  91, SLIDER_Time,	LT_MENU_NEW_CreateGame7  /*"time limit"*/,				FONT_Small,		TEXTFLAG_CentreY | TEXTFLAG_AutoSelect,								&MyTimeLimit,						NULL,								SelectSlider,			DrawFlatMenuSlider,		NULL, 0 } ,
+		{  10,  75,  85,  75, SLIDER_Value, LT_MENU_NEW_CreateGame5  /*"player limit"*/,			FONT_Small,		TEXTFLAG_CentreY | TEXTFLAG_AutoSelect,								&MaxPlayersSlider,					NULL,								SelectSlider,			DrawFlatMenuSlider, { NULL }, 0, 0 } ,
+		{  10,  83,  85,  83, SLIDER_Value, LT_MENU_NEW_CreateGame6  /*"score limit"*/,				FONT_Small,		TEXTFLAG_CentreY | TEXTFLAG_AutoSelect,								&MaxKillsSlider,					NULL,								SelectSlider,			DrawFlatMenuSlider, { NULL }, 0, 0 } ,
+		{  10,  91,  85,  91, SLIDER_Time,	LT_MENU_NEW_CreateGame7  /*"time limit"*/,				FONT_Small,		TEXTFLAG_CentreY | TEXTFLAG_AutoSelect,								&MyTimeLimit,						NULL,								SelectSlider,			DrawFlatMenuSlider, { NULL }, 0, 0 } ,
 
-		{  10, 107,  85, 107, 0,			"Reset Kills"            /*"Reset Kills"*/,				FONT_Small,		TEXTFLAG_CentreY,													&MyResetKillsPerLevel,				NULL,								SelectFlatMenuToggle,	DrawFlatMenuToggle,		NULL, 0 } ,
-		{  10, 115,  85, 115, SLIDER_Value,	LT_MENU_NEW_MoreMultiplayerOptions21/*"num weapons"	*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,								&NumPrimaryPickupsSlider,			NULL,								SelectSlider,			DrawFlatMenuSlider,		NULL, 0 } ,
-		{  10, 124,  85, 124, 0,			LT_MENU_NEW_MoreMultiplayerOptions20/*"randomize"   */, FONT_Small,		TEXTFLAG_CentreY,													&MyRandomPickups,					NULL,								SelectFlatMenuToggle,	DrawFlatMenuToggle,		NULL, 0 } ,
+		{  10, 107,  85, 107, 0,			"Reset Kills"            /*"Reset Kills"*/,				FONT_Small,		TEXTFLAG_CentreY,													&MyResetKillsPerLevel,				NULL,								SelectFlatMenuToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{  10, 115,  85, 115, SLIDER_Value,	LT_MENU_NEW_MoreMultiplayerOptions21/*"num weapons"	*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,								&NumPrimaryPickupsSlider,			NULL,								SelectSlider,			DrawFlatMenuSlider, { NULL }, 0, 0 } ,
+		{  10, 124,  85, 124, 0,			LT_MENU_NEW_MoreMultiplayerOptions20/*"randomize"   */, FONT_Small,		TEXTFLAG_CentreY,													&MyRandomPickups,					NULL,								SelectFlatMenuToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
 
-		{  10, 139, 180, 139, 0,			LT_MENU_NEW_MoreMultiplayerOptions19/*"pickups" */,		FONT_Small,		TEXTFLAG_CentreY,													NULL,								&MENU_NEW_ValidPickups,				MenuChange,				DrawFlatMenuItem,		NULL, 0 } ,
-		{  10, 147, 100, 147, 0,			"Network Options",										FONT_Small,		TEXTFLAG_CentreY,													NULL,								&MENU_NEW_NetworkOptions,			MenuChange,				DrawFlatMenuItem,		NULL, 0 } ,
+		{  10, 139, 180, 139, 0,			LT_MENU_NEW_MoreMultiplayerOptions19/*"pickups" */,		FONT_Small,		TEXTFLAG_CentreY,													NULL,								&MENU_NEW_ValidPickups,				MenuChange,				DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{  10, 147, 100, 147, 0,			"Network Options",										FONT_Small,		TEXTFLAG_CentreY,													NULL,								&MENU_NEW_NetworkOptions,			MenuChange,				DrawFlatMenuItem, { NULL }, 0, 0 } ,
 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENUITEM MENU_ITEM_IdiotText = 
-		{ 0, 150, 200, 170, 0, "", FONT_Small, TEXTFLAG_CentreY,  NULL, NULL, NULL, NULL, NULL, 0  };
+		{ 0, 150, 200, 170, 0, "", FONT_Small, TEXTFLAG_CentreY,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 };
 
 MENU	MENU_NEW_PrimaryOrder = {
 	"", NULL, StoreWeaponOrder, NULL, 0,
 	{
-		{ 10, 0, 190, 35, 0, LT_MENU_NEW_PrimaryOrder0 /*"primary weapon selection preferences"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
-		{ 5, 50, 95, 180, 0, "", FONT_Small, TEXTFLAG_CentreY  | TEXTFLAG_ForceFit,  &Config.primary_order, NULL, NULL, DrawPrimaryWeapons, NULL, 0  },
-		{ 5, 35, 95, 50, 0, LT_MENU_NEW_PrimaryOrder1 /*"auto"*/, FONT_Medium, TEXTFLAG_CentreY ,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
-		{ 105, 35, 195, 50, 0, LT_MENU_NEW_PrimaryOrder2 /*"manual"*/, FONT_Medium, TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
+		{ 10, 0, 190, 35, 0, LT_MENU_NEW_PrimaryOrder0 /*"primary weapon selection preferences"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 5, 50, 95, 180, 0, "", FONT_Small, TEXTFLAG_CentreY  | TEXTFLAG_ForceFit,  &Config.primary_order, NULL, NULL, DrawPrimaryWeapons, { NULL }, 0, 0 },
+		{ 5, 35, 95, 50, 0, LT_MENU_NEW_PrimaryOrder1 /*"auto"*/, FONT_Medium, TEXTFLAG_CentreY ,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 105, 35, 195, 50, 0, LT_MENU_NEW_PrimaryOrder2 /*"manual"*/, FONT_Medium, TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 						 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_NEW_SecondaryOrder = {
 	"", NULL, StoreWeaponOrder, NULL, 0,
 	{
-		{ 10, 0, 190, 35, 0, LT_MENU_NEW_SecondaryOrder0 /*"secondary weapon selection preferences"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
-		{ 5, 50, 95, 180, 0, "", FONT_Small, TEXTFLAG_CentreY | TEXTFLAG_ForceFit,  &Config.primary_order, NULL, NULL, DrawSecondaryWeapons, NULL, 0  },
-		{ 5, 35, 95, 50, 0, LT_MENU_NEW_SecondaryOrder1 /*"auto"*/, FONT_Medium, TEXTFLAG_CentreY ,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
-		{ 105, 35, 195, 50, 0, LT_MENU_NEW_SecondaryOrder2 /*"manual"*/, FONT_Medium, TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
+		{ 10, 0, 190, 35, 0, LT_MENU_NEW_SecondaryOrder0 /*"secondary weapon selection preferences"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 5, 50, 95, 180, 0, "", FONT_Small, TEXTFLAG_CentreY | TEXTFLAG_ForceFit,  &Config.primary_order, NULL, NULL, DrawSecondaryWeapons, { NULL }, 0, 0 },
+		{ 5, 35, 95, 50, 0, LT_MENU_NEW_SecondaryOrder1 /*"auto"*/, FONT_Medium, TEXTFLAG_CentreY ,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 105, 35, 195, 50, 0, LT_MENU_NEW_SecondaryOrder2 /*"manual"*/, FONT_Medium, TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 						 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -1349,7 +1378,7 @@ MENU	MENU_NEW_SecondaryWeaponKeys = {
 	"", InitControls, ExitControls, NULL, 0,
 #endif
 	{
-		{ 0, 0, 200, 15, 0, LT_MENU_NEW_SecondaryWeaponKeys0 /*"secondary weapon"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
+		{ 0, 0, 200, 15, 0, LT_MENU_NEW_SecondaryWeaponKeys0 /*"secondary weapon"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 
 #ifdef VDUKDEF
 		VDUKDEF( 3, 20, 89, 28, LT_MENU_NEW_SecondaryWeaponKeys1 /*"fire secondary"*/, KDfire_secondary ),
@@ -1394,7 +1423,7 @@ MENU	MENU_NEW_SecondaryWeaponKeys = {
 
 		VDUKEYDEF( 3, 158, 89, 166, LT_MENU_NEW_SecondaryWeaponKeys28 /*"drop weapon:"*/, (void *)&Config.drop_secondary ),
 #endif		
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -1405,7 +1434,7 @@ MENU	MENU_NEW_PrimaryWeaponKeys = {
 	"", InitControls, ExitControls, NULL, 0,
 #endif
 	{
-		{ 0, 0, 200, 15, 0, LT_MENU_NEW_PrimaryWeaponKeys0 /*"primary weapon"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
+		{ 0, 0, 200, 15, 0, LT_MENU_NEW_PrimaryWeaponKeys0 /*"primary weapon"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 #ifdef VDUKDEF
 		VDUKDEF( 3, 20, 89, 28, LT_MENU_NEW_PrimaryWeaponKeys1 /*"fire primary"*/, KDfire_primary ),
 
@@ -1437,20 +1466,20 @@ MENU	MENU_NEW_PrimaryWeaponKeys = {
 
 		VDUKEYDEF( 3, 110, 89, 118, LT_MENU_NEW_PrimaryWeaponKeys21 /*"drop weapon:"*/, (void *)&Config.drop_primary ),
 #endif		
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_NEW_Weapons = {
 	"", InitControls, ExitControls, NULL, TITLE_TIMER_NormalPanToRightVDU,
 	{
-		{ 0, 0, 200, 20, 0, LT_MENU_NEW_Weapons0 /*"weapons"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
-		{ 10, 45, 200, 65, 0, LT_MENU_NEW_Weapons1 /*"primary weapon keys"*/, FONT_Small, TEXTFLAG_CentreY,  NULL, &MENU_NEW_PrimaryWeaponKeys, MenuChange, DrawFlatMenuItem, NULL, 0  },
-		{ 10, 70, 200, 90, 0, LT_MENU_NEW_Weapons2 /*"secondary weapon keys"*/, FONT_Small, TEXTFLAG_CentreY,  NULL, &MENU_NEW_SecondaryWeaponKeys, MenuChange, DrawFlatMenuItem, NULL, 0  },
-		{ 10, 100, 200, 120, 0, LT_MENU_NEW_Weapons3 /*"primary weapon preferences"*/, FONT_Small, TEXTFLAG_CentreY,  NULL, &MENU_NEW_PrimaryOrder, MenuChange, DrawFlatMenuItem, NULL, 0  },
-		{ 10, 125, 200, 145, 0, LT_MENU_NEW_Weapons4 /*"secondary weapon preferences"*/, FONT_Small, TEXTFLAG_CentreY,  NULL, &MENU_NEW_SecondaryOrder, MenuChange, DrawFlatMenuItem, NULL, 0  },
+		{ 0, 0, 200, 20, 0, LT_MENU_NEW_Weapons0 /*"weapons"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 10, 45, 200, 65, 0, LT_MENU_NEW_Weapons1 /*"primary weapon keys"*/, FONT_Small, TEXTFLAG_CentreY,  NULL, &MENU_NEW_PrimaryWeaponKeys, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 10, 70, 200, 90, 0, LT_MENU_NEW_Weapons2 /*"secondary weapon keys"*/, FONT_Small, TEXTFLAG_CentreY,  NULL, &MENU_NEW_SecondaryWeaponKeys, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 10, 100, 200, 120, 0, LT_MENU_NEW_Weapons3 /*"primary weapon preferences"*/, FONT_Small, TEXTFLAG_CentreY,  NULL, &MENU_NEW_PrimaryOrder, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 10, 125, 200, 145, 0, LT_MENU_NEW_Weapons4 /*"secondary weapon preferences"*/, FONT_Small, TEXTFLAG_CentreY,  NULL, &MENU_NEW_SecondaryOrder, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 },
 						 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -1461,7 +1490,7 @@ MENU	MENU_NEW_ConfigureKeyboard = {
 	"", InitControls, ExitControls, NULL, 0,
 #endif
 	{
-		{ 0, 0, 200, 15, 0, LT_MENU_NEW_ConfigureKeyboard0 /*"movement controls"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
+		{ 0, 0, 200, 15, 0, LT_MENU_NEW_ConfigureKeyboard0 /*"movement controls"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 
 #ifdef VDUKDEF
 		VDUKDEF( 3, 15, 80, 23, LT_MENU_NEW_ConfigureKeyboard1 /*"rotate left"*/, KDleft ),
@@ -1512,38 +1541,38 @@ MENU	MENU_NEW_ConfigureKeyboard = {
 
 		VDUKEYDEF( 3, 170, 80, 178, LT_MENU_NEW_ConfigureKeyboard35 /*"send msg:"*/, (void *)&Config.send_msg ),
 #endif
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU MENU_NEW_ConfigJoyAxis = {
 	"", InitJoystickAxisConfig, SetAxis, CheckJoyAxis, 0,
 	{
-		{ 0, 0, 200, 20, 0, LT_MENU_NEW_ConfigJoyAxis0 /*"setup axis"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
+		{ 0, 0, 200, 20, 0, LT_MENU_NEW_ConfigJoyAxis0 /*"setup axis"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 
-		{ 0, 0, 20 , 20, 0, "", FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY , &JoystickAxisList, NULL, NULL, DrawLeftArrow, NULL, 0 } ,
-		{ 180, 0, 200 , 20, 0, "", FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY , &JoystickAxisList, NULL, NULL, DrawRightArrow, NULL, 0 } ,
+		{ 0, 0, 20 , 20, 0, "", FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY , &JoystickAxisList, NULL, NULL, DrawLeftArrow, { NULL }, 0, 0 } ,
+		{ 180, 0, 200 , 20, 0, "", FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY , &JoystickAxisList, NULL, NULL, DrawRightArrow, { NULL }, 0, 0 } ,
 
 		{ 5, 25, 85, 45, SLIDER_User, LT_MENU_NEW_ConfigJoyAxis1 /*"select axis:"*/, FONT_Medium, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,
-						&AxisSlider, NULL, SelectSlider, DrawFlatMenuSlider, NULL, 0  },
+						&AxisSlider, NULL, SelectSlider, DrawFlatMenuSlider, { NULL }, 0, 0 },
 
 		{ 5, 50, 85, 65, SLIDER_User, LT_MENU_NEW_ConfigJoyAxis2 /*"select action:"*/, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY | TEXTFLAG_ForceFit,
-						&AxisActionSlider, NULL, SelectSlider, DrawFlatMenuSlider, NULL, 0  },
+						&AxisActionSlider, NULL, SelectSlider, DrawFlatMenuSlider, { NULL }, 0, 0 },
 
-		{ 5, 70, 85, 80, 0, LT_MENU_NEW_ConfigJoyAxis3 /*"invert axis"*/, FONT_Small, TEXTFLAG_CentreY, &AxisInvert, SetAxisInv, SelectFlatMenuToggle, DrawFlatMenuToggle, NULL, 0  },
+		{ 5, 70, 85, 80, 0, LT_MENU_NEW_ConfigJoyAxis3 /*"invert axis"*/, FONT_Small, TEXTFLAG_CentreY, &AxisInvert, SetAxisInv, SelectFlatMenuToggle, DrawFlatMenuToggle, { NULL }, 0, 0 },
 
-		{ 5, 85, 85, 95, 0, LT_MENU_NEW_ConfigJoyAxis4 /*"sensitivity"*/, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY, &SensitivitySlider, SetAxisSensitivity, SelectSlider, DrawFlatMenuSlider, NULL, 0  },
+		{ 5, 85, 85, 95, 0, LT_MENU_NEW_ConfigJoyAxis4 /*"sensitivity"*/, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY, &SensitivitySlider, SetAxisSensitivity, SelectSlider, DrawFlatMenuSlider, { NULL }, 0, 0 },
 
-		{ 5, 100, 85, 110, 0, LT_MENU_NEW_ConfigJoyAxis5 /*"deadzone"*/, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY, &DeadzoneSlider, SetAxisDeadzone, SelectSlider, DrawFlatMenuSlider, NULL, 0  },
+		{ 5, 100, 85, 110, 0, LT_MENU_NEW_ConfigJoyAxis5 /*"deadzone"*/, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY, &DeadzoneSlider, SetAxisDeadzone, SelectSlider, DrawFlatMenuSlider, { NULL }, 0, 0 },
 		
-		{ 5, 115, 85, 125, 0, LT_MENU_NEW_ConfigJoyAxis6 /*"fine control"*/, FONT_Small, TEXTFLAG_CentreY, &FineControl, SetAxisFineControl, SelectFlatMenuToggle, DrawFlatMenuToggle, NULL, 0  },
+		{ 5, 115, 85, 125, 0, LT_MENU_NEW_ConfigJoyAxis6 /*"fine control"*/, FONT_Small, TEXTFLAG_CentreY, &FineControl, SetAxisFineControl, SelectFlatMenuToggle, DrawFlatMenuToggle, { NULL }, 0, 0 },
 
-		{ 0, 130, 200, 140, 0, LT_MENU_NEW_ConfigJoyAxis7 /*"test:"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
+		{ 0, 130, 200, 140, 0, LT_MENU_NEW_ConfigJoyAxis7 /*"test:"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 
-		{ 5, 140, 100, 150, 0, "", FONT_Small, TEXTFLAG_CentreY | TEXTFLAG_CheckForRefresh,  (void *)AxisExtremeLeftText, NULL, NULL, DrawFlatMenuName, NULL, 0  },
-		{ 100, 140, 195, 150, 0, "", FONT_Small, TEXTFLAG_RightX | TEXTFLAG_CentreY | TEXTFLAG_CheckForRefresh,  (void *)AxisExtremeRightText, NULL, NULL, DrawFlatMenuName, NULL, 0  },
+		{ 5, 140, 100, 150, 0, "", FONT_Small, TEXTFLAG_CentreY | TEXTFLAG_CheckForRefresh,  (void *)AxisExtremeLeftText, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		{ 100, 140, 195, 150, 0, "", FONT_Small, TEXTFLAG_RightX | TEXTFLAG_CentreY | TEXTFLAG_CheckForRefresh,  (void *)AxisExtremeRightText, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -1556,30 +1585,30 @@ MENU	MENU_NEW_SetupJoystick = {
 		/* title */
 		{ 0, 0, 200, 20, 0, LT_MENU_NEW_SetupJoystick0 /*"choose joystick"*/,
 		FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL,
-		DrawFlatMenuItem, NULL, 0  },
+		DrawFlatMenuItem, { NULL }, 0, 0 },
 
 		{ 10, 30, 200, 100, 0,
 		LT_MENU_NEW_SetupJoystick1 /*"joystick list"*/, FONT_Small,
 		TEXTFLAG_SuppressHighlight | TEXTFLAG_CentreY | TEXTFLAG_ForceFit | 
 		TEXTFLAG_AutoSelect,
-        &JoystickList, SelectConfigureAxisMenu, SelectList, DrawFlatMenuList, NULL, 0  },
+        &JoystickList, SelectConfigureAxisMenu, SelectList, DrawFlatMenuList, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 
 };
 
-MENUITEM AxisScreenItem = { 100, 110, 180, 130, 0, LT_AxisScreenItem/*"configure Axis"*/, FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, &MENU_NEW_ConfigJoyAxis, MenuChange, DrawFlatMenuItem, NULL, 0  };
+MENUITEM AxisScreenItem = { 100, 110, 180, 130, 0, LT_AxisScreenItem/*"configure Axis"*/, FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, &MENU_NEW_ConfigJoyAxis, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 };
 
 MENU	MENU_NEW_SetupMouse = {
 	"", NULL, ExitMouseSetup, NULL, 0,
 	{
-		{ 10, 85, 100, 95, SLIDER_Sensitivity, LT_MENU_NEW_SetupMouse0 /*"X sensitivity"*/, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,  &SensitivityXSlider, NULL, SelectSlider,	DrawFlatMenuSlider, NULL, 0  },
-		{ 10, 95, 100, 105, SLIDER_Sensitivity, LT_MENU_NEW_SetupMouse1 /*"Y sensitivity"*/, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,  &SensitivityYSlider, NULL, SelectSlider,	DrawFlatMenuSlider, NULL, 0  },
-		{ 10, 115, 100, 125, 0, LT_MENU_NEW_SetupMouse2 /*"invert x"*/, FONT_Small, TEXTFLAG_CentreY,  &Config.invert_turn, NULL, SelectFlatMenuToggle, DrawFlatMenuToggle, NULL, 0  },
-		{ 10, 125, 100, 135, 0, LT_MENU_NEW_SetupMouse3 /*"invert y"*/, FONT_Small, TEXTFLAG_CentreY,  &Config.invert_pitch, NULL, SelectFlatMenuToggle, DrawFlatMenuToggle, NULL, 0  },
+		{ 10, 85, 100, 95, SLIDER_Sensitivity, LT_MENU_NEW_SetupMouse0 /*"X sensitivity"*/, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,  &SensitivityXSlider, NULL, SelectSlider,	DrawFlatMenuSlider, { NULL }, 0, 0 },
+		{ 10, 95, 100, 105, SLIDER_Sensitivity, LT_MENU_NEW_SetupMouse1 /*"Y sensitivity"*/, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,  &SensitivityYSlider, NULL, SelectSlider,	DrawFlatMenuSlider, { NULL }, 0, 0 },
+		{ 10, 115, 100, 125, 0, LT_MENU_NEW_SetupMouse2 /*"invert x"*/, FONT_Small, TEXTFLAG_CentreY,  &Config.invert_turn, NULL, SelectFlatMenuToggle, DrawFlatMenuToggle, { NULL }, 0, 0 },
+		{ 10, 125, 100, 135, 0, LT_MENU_NEW_SetupMouse3 /*"invert y"*/, FONT_Small, TEXTFLAG_CentreY,  &Config.invert_pitch, NULL, SelectFlatMenuToggle, DrawFlatMenuToggle, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 
 };
@@ -1590,21 +1619,21 @@ MENU	MENU_NEW_Controls = {
 	{
 		
 
-		{ 0, 0, 200, 20, 0, LT_MENU_NEW_Controls0 /*"controls"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
+		{ 0, 0, 200, 20, 0, LT_MENU_NEW_Controls0 /*"controls"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 
-		{ 10, 30, 200, 40, 0, LT_MENU_NEW_Controls1 /*"configure mouse"*/, FONT_Small, TEXTFLAG_CentreY, NULL, &MENU_NEW_SetupMouse, MenuChange,	DrawFlatMenuItem, NULL, 0  },
+		{ 10, 30, 200, 40, 0, LT_MENU_NEW_Controls1 /*"configure mouse"*/, FONT_Small, TEXTFLAG_CentreY, NULL, &MENU_NEW_SetupMouse, MenuChange,	DrawFlatMenuItem, { NULL }, 0, 0 },
 
 		{ 10, 45, 200, 55, 0, LT_MENU_NEW_Controls2 /*"configure joystick"*/, FONT_Small, TEXTFLAG_CentreY, NULL,
-		  &MENU_NEW_SetupJoystick, MenuChange, DrawFlatMenuItem, NULL, 0  },
+		  &MENU_NEW_SetupJoystick, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 },
 
 
 
-		{ 10, 60, 200, 70, 0, LT_MENU_NEW_Controls3 /*"configure keys and buttons"*/, FONT_Small, TEXTFLAG_CentreY, NULL, &MENU_NEW_ConfigureKeyboard, MenuChange, DrawFlatMenuItem, NULL, 0  },
-		{ 10, 75, 100, 85, 0, LT_MENU_NEW_Controls4 /*"autoleveling"*/, FONT_Small, TEXTFLAG_CentreY,  &Autoleveling, SetAutolevel, SelectFlatMenuToggle, DrawFlatMenuToggle, NULL, 0  },
-		{ 10, 90, 200, 100, 0, LT_MENU_NEW_Controls5 /*"restore defaults"*/, FONT_Small, TEXTFLAG_CentreY,  NULL, NULL, RestoreDefaultControlSettings, DrawFlatMenuItem, NULL, 0  },
-		{ 10, 105, 200, 115, 0, LT_MENU_NEW_Controls6 /*"back"*/, FONT_Small, TEXTFLAG_CentreY,  NULL, NULL, MenuItemBack, DrawFlatMenuItem, NULL, 0  },
+		{ 10, 60, 200, 70, 0, LT_MENU_NEW_Controls3 /*"configure keys and buttons"*/, FONT_Small, TEXTFLAG_CentreY, NULL, &MENU_NEW_ConfigureKeyboard, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 10, 75, 100, 85, 0, LT_MENU_NEW_Controls4 /*"autoleveling"*/, FONT_Small, TEXTFLAG_CentreY,  &Autoleveling, SetAutolevel, SelectFlatMenuToggle, DrawFlatMenuToggle, { NULL }, 0, 0 },
+		{ 10, 90, 200, 100, 0, LT_MENU_NEW_Controls5 /*"restore defaults"*/, FONT_Small, TEXTFLAG_CentreY,  NULL, NULL, RestoreDefaultControlSettings, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 10, 105, 200, 115, 0, LT_MENU_NEW_Controls6 /*"back"*/, FONT_Small, TEXTFLAG_CentreY,  NULL, NULL, MenuItemBack, DrawFlatMenuItem, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -1613,15 +1642,15 @@ extern bool ShowInfo;
 MENU	MENU_NEW_DetailLevels = {
 	"", NULL, ExitDetailLevels, NULL, 0,
 	{
-		{ 0, 10, 200, 10, 0, LT_MENU_NEW_DetailLevels0/*"DETAIL LEVELS"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
+		{ 0, 10, 200, 10, 0, LT_MENU_NEW_DetailLevels0/*"DETAIL LEVELS"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 
-		{ 10, 40, 150, 40, 0, "MATURE CONTENT", FONT_Small, TEXTFLAG_CentreY,  &MatureContent,	NULL,	SelectMultiToggle,	DrawFlatMenuToggle, NULL, 0 },
-		{ 10, 56, 150, 56, 0, LT_MENU_NEW_DetailLevels4/*"Team Info"*/, FONT_Small, TEXTFLAG_CentreY,		&ShowTeamInfo,			NULL,	SelectFlatMenuToggle,	DrawFlatMenuToggle, NULL, 0 },
-		{ 10, 72, 95, 72, 0, LT_MENU_NEW_DetailLevels8/*"Water Detail"*/, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,		&WaterDetailSlider,		NULL,	SelectSlider,	DrawFlatMenuSlider, NULL, 0 },
-		{ 10, 86, 150, 86, 0, LT_MENU_NEW_DetailLevels14/*"Show Extra Info "*/, FONT_Small, TEXTFLAG_CentreY, &ShowInfo, NULL, SelectFlatMenuToggle, DrawFlatMenuToggle, NULL, 0 },
-		{ 10, 102, 150, 102, 0, LT_MENU_NEW_DetailLevels15/*"Show Weapon Kills"*/, FONT_Small, TEXTFLAG_CentreY, &ShowWeaponKills, NULL, SelectFlatMenuToggle, DrawFlatMenuToggle, NULL, 0 },
-		{ 10, 150, 150, 150, 0, LT_MENU_NEW_DetailLevels16/*"Back"*/, FONT_Small, TEXTFLAG_CentreY,		NULL,		NULL,	MenuItemBack, DrawFlatMenuItem, NULL, 0 },
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ 10, 40, 150, 40, 0, "MATURE CONTENT", FONT_Small, TEXTFLAG_CentreY,  &MatureContent,	NULL,	SelectMultiToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 },
+		{ 10, 56, 150, 56, 0, LT_MENU_NEW_DetailLevels4/*"Team Info"*/, FONT_Small, TEXTFLAG_CentreY,		&ShowTeamInfo,			NULL,	SelectFlatMenuToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 },
+		{ 10, 72, 95, 72, 0, LT_MENU_NEW_DetailLevels8/*"Water Detail"*/, FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,		&WaterDetailSlider,		NULL,	SelectSlider,	DrawFlatMenuSlider, { NULL }, 0, 0 },
+		{ 10, 86, 150, 86, 0, LT_MENU_NEW_DetailLevels14/*"Show Extra Info "*/, FONT_Small, TEXTFLAG_CentreY, &ShowInfo, NULL, SelectFlatMenuToggle, DrawFlatMenuToggle, { NULL }, 0, 0 },
+		{ 10, 102, 150, 102, 0, LT_MENU_NEW_DetailLevels15/*"Show Weapon Kills"*/, FONT_Small, TEXTFLAG_CentreY, &ShowWeaponKills, NULL, SelectFlatMenuToggle, DrawFlatMenuToggle, { NULL }, 0, 0 },
+		{ 10, 150, 150, 150, 0, LT_MENU_NEW_DetailLevels16/*"Back"*/, FONT_Small, TEXTFLAG_CentreY,		NULL,		NULL,	MenuItemBack, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	 
 	}
 };
@@ -1630,10 +1659,10 @@ MENU	MENU_NEW_DetailLevels = {
 MENU	MENU_NEW_ScreenRes = {
 	"Select Screen Mode" , MakeModeList , NULL , NULL, 0,
 	{
-		{ 0, 0, 200, 20, 0, LT_MENU_NEW_ScreenRes0 /*"Choose From..."*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL , NULL , DrawFlatMenuItem, NULL, 0 } ,
-		{ 15, 30, 200, 150, 0, "", FONT_Small, TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_AutoSelect | TEXTFLAG_CentreY, &ModeList, NewMenuSelectMode , SelectList , DrawFlatMenuList, NULL, 0 } ,
-		{ 0, 155, 200, 165, 0, LT_MENU_NEW_ScreenRes1 /*"press escape to go back"*/, FONT_Small, TEXTFLAG_CentreY | TEXTFLAG_CentreX, NULL, NULL , NULL , DrawFlatMenuItem, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 0, 0, 200, 20, 0, LT_MENU_NEW_ScreenRes0 /*"Choose From..."*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL , NULL , DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 15, 30, 200, 150, 0, "", FONT_Small, TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_AutoSelect | TEXTFLAG_CentreY, &ModeList, NewMenuSelectMode , SelectList , DrawFlatMenuList, { NULL }, 0, 0 } ,
+		{ 0, 155, 200, 165, 0, LT_MENU_NEW_ScreenRes1 /*"press escape to go back"*/, FONT_Small, TEXTFLAG_CentreY | TEXTFLAG_CentreX, NULL, NULL , NULL , DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -1693,7 +1722,7 @@ bool SetStereoMode( SLIDER *slider )
 	case STEREO_MODE_COLOR:
 	case STEREO_MODE_HALF_HEIGHT:
 	case STEREO_MODE_HALF_WIDTH:
-		render_info.stereo_mode = (stereo_right_color_t) slider->value;
+		render_info.stereo_mode = (stereo_mode_t) slider->value;
 		return true;
 	default:
 		DebugPrintf( "Unknown stereo slider value: %d\n", slider->value );
@@ -1701,35 +1730,35 @@ bool SetStereoMode( SLIDER *slider )
 	}
 }
 
-SLIDER StereoColorSlider = {0, 2, 1, 2, 2, 0.0F, 0.0F, 0, true, StereoColorSliderFunc, SetStereoColor, NULL };
-SLIDER StereoModeSlider = {0, 2, 1, 2, 2, 0.0F, 0.0F, 0, true, StereoModeSliderFunc, SetStereoMode, NULL };
+SLIDER StereoColorSlider = { .min = 0, .max = 2, .step = 1, .value = 2, .oldvalue = 2, .dt = 0.0F, .timer = 0.0F, .poly = 0, .redraw_req = true, .FuncUser = StereoColorSliderFunc, .FuncSet = SetStereoColor, .FuncRefresh = NULL };
+SLIDER StereoModeSlider = { .min = 0, .max = 2, .step = 1, .value = 2, .oldvalue = 2, .dt = 0.0F, .timer = 0.0F, .poly = 0, .redraw_req = true, .FuncUser = StereoModeSliderFunc, .FuncSet = SetStereoMode, .FuncRefresh = NULL };
 
 MENU	MENU_NEW_VisualsStereo = {
 	"Stereo", NULL, NULL, NULL, 0,
 	{
-		{  0,   0, 200,  20, 0,					"stereo",											FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,			NULL,						NULL,					DrawFlatMenuItem,	NULL, 0 },
-		{ 20,  40, 150,  50, 0,					"enable stereo",								FONT_Small, TEXTFLAG_CentreY,				&render_info.stereo_enabled,			NULL,						SelectFlatMenuToggle,	DrawFlatMenuToggle,	NULL, 0 },		 
-		{ 20,  50, 150,  70, SLIDER_User,		"stereo mode",								FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,				&StereoModeSlider,			NULL,						SelectSlider,	DrawFlatMenuSlider,	NULL, 0 },		 
-		{ 20,  70, 150,  70, SLIDER_User,		"right eye color",									FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&StereoColorSlider,	NULL,					SelectSlider,			DrawFlatMenuSlider,			NULL, 0 },		 
-		{ 20, 140, 100, 150, 0,					"back",												FONT_Small, TEXTFLAG_CentreY,						NULL,			NULL,						MenuItemBack,			DrawFlatMenuItem,	NULL, 0 },		 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{  0,   0, 200,  20, 0,					"stereo",											FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,			NULL,						NULL,					DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 20,  40, 150,  50, 0,					"enable stereo",								FONT_Small, TEXTFLAG_CentreY,				&render_info.stereo_enabled,			NULL,						SelectFlatMenuToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 },		 
+		{ 20,  50, 150,  70, SLIDER_User,		"stereo mode",								FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,				&StereoModeSlider,			NULL,						SelectSlider,	DrawFlatMenuSlider, { NULL }, 0, 0 },		 
+		{ 20,  70, 150,  70, SLIDER_User,		"right eye color",									FONT_Small, TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&StereoColorSlider,	NULL,					SelectSlider,			DrawFlatMenuSlider, { NULL }, 0, 0 },		 
+		{ 20, 140, 100, 150, 0,					"back",												FONT_Small, TEXTFLAG_CentreY,						NULL,			NULL,						MenuItemBack,			DrawFlatMenuItem, { NULL }, 0, 0 },		 
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_NEW_Visuals = {
 	"", NULL, NULL, NULL, TITLE_TIMER_Visuals,
 	{
-		{  0,   0, 200,  20, 0,					LT_MENU_NEW_Visuals0 /*"Visuals"*/,					FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,			NULL,						NULL,					DrawFlatMenuItem,	NULL, 0 },
-		{ 20,  40, 200,  50, 0,					LT_MENU_NEW_Visuals1 /*"Change Detail Levels"*/,	FONT_Small, TEXTFLAG_CentreY,						NULL,			&MENU_NEW_DetailLevels,		MenuChange,				DrawFlatMenuItem,	NULL, 0 },
-		{ 20,  60, 200,  70, 0,					LT_MENU_NEW_Visuals2 /*"Change Screen Res"*/,		FONT_Small, TEXTFLAG_CentreY,						NULL,			&MENU_NEW_ScreenRes,		MenuChange,				DrawFlatMenuItem,	NULL, 0 },
-		{ 20, 80,  50, 90, SLIDER_Percent,	LT_MENU_NEW_Visuals4 /*"gamma"*/,					FONT_Small,	TEXTFLAG_AutoSelect | TEXTFLAG_CentreY, &GammaSlider,	NULL,						SelectSlider,			DrawFlatMenuSlider, NULL, 0 },
+		{  0,   0, 200,  20, 0,					LT_MENU_NEW_Visuals0 /*"Visuals"*/,					FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,			NULL,						NULL,					DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 20,  40, 200,  50, 0,					LT_MENU_NEW_Visuals1 /*"Change Detail Levels"*/,	FONT_Small, TEXTFLAG_CentreY,						NULL,			&MENU_NEW_DetailLevels,		MenuChange,				DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 20,  60, 200,  70, 0,					LT_MENU_NEW_Visuals2 /*"Change Screen Res"*/,		FONT_Small, TEXTFLAG_CentreY,						NULL,			&MENU_NEW_ScreenRes,		MenuChange,				DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 20, 80,  50, 90, SLIDER_Percent,	LT_MENU_NEW_Visuals4 /*"gamma"*/,					FONT_Small,	TEXTFLAG_AutoSelect | TEXTFLAG_CentreY, &GammaSlider,	NULL,						SelectSlider,			DrawFlatMenuSlider, { NULL }, 0, 0 },
 		
-		{ 20, 100, 200, 100, 0,					LT_MENU_InGame2  /*"Toggle Full Screen" */,			FONT_Small, TEXTFLAG_CentreY,						NULL,			NULL,						MenuGoFullScreen,		DrawFlatMenuItem,	NULL, 0 },
-		{ 20, 112, 150, 112, 0,					"Vertical Sync (requires restart)",			FONT_Small, TEXTFLAG_CentreY,	&render_info.vsync,	NewMenuSelectMode,	SelectFlatMenuToggle, DrawFlatMenuToggle,		NULL, 0 },
-		{ 20, 124, 200, 124, 0,					"anaglyph stereo 3d options",						FONT_Small, TEXTFLAG_CentreY,						NULL,			&MENU_NEW_VisualsStereo,	MenuChange,				DrawFlatMenuItem,	NULL, 0 },		 
-		{ 20, 136, 150, 136, 0,					"Tint Bike to Team Color",						FONT_Small, TEXTFLAG_CentreY,		&TintBikeTeamColor,		NULL,	SelectFlatMenuToggle,	DrawFlatMenuToggle,	NULL, 0 },		 
-		{ 20, 160, 100, 160, 0,					LT_MENU_NEW_Visuals5 /*"back"*/,					FONT_Small, TEXTFLAG_CentreY,						NULL,			NULL,						MenuItemBack,			DrawFlatMenuItem,	NULL, 0 },		 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ 20, 100, 200, 100, 0,					LT_MENU_InGame2  /*"Toggle Full Screen" */,			FONT_Small, TEXTFLAG_CentreY,						NULL,			NULL,						MenuGoFullScreen,		DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 20, 112, 150, 112, 0,					"Vertical Sync (requires restart)",			FONT_Small, TEXTFLAG_CentreY,	&render_info.vsync,	NewMenuSelectMode,	SelectFlatMenuToggle, DrawFlatMenuToggle, { NULL }, 0, 0 },
+		{ 20, 124, 200, 124, 0,					"anaglyph stereo 3d options",						FONT_Small, TEXTFLAG_CentreY,						NULL,			&MENU_NEW_VisualsStereo,	MenuChange,				DrawFlatMenuItem, { NULL }, 0, 0 },		 
+		{ 20, 136, 150, 136, 0,					"Tint Bike to Team Color",						FONT_Small, TEXTFLAG_CentreY,		&TintBikeTeamColor,		NULL,	SelectFlatMenuToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 },		 
+		{ 20, 160, 100, 160, 0,					LT_MENU_NEW_Visuals5 /*"back"*/,					FONT_Small, TEXTFLAG_CentreY,						NULL,			NULL,						MenuItemBack,			DrawFlatMenuItem, { NULL }, 0, 0 },		 
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -1737,17 +1766,17 @@ MENU	MENU_NEW_JoinWaitingToStart = {
 	"" , InitHostWaitingToStart, BailMultiplayerFrontEnd , UpdateSessions, TITLE_TIMER_PanToLeftVDU,
 	{
 
-		{ 0, 0, 200, 10, 0, LT_MENU_NEW_JoinWaitingToStart0 /*"waiting for host..."*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
-		{ 5, 27, 100, 37, SLIDER_Value, LT_MENU_NEW_JoinWaitingToStart1 /*"Num of Players"*/, FONT_Small, TEXTFLAG_CentreY, &NumOfPlayersSlider, NULL, NULL, DrawFlatMenuSlider, NULL, 0 },
-		{ 5, 40, 100, 125, 0, "", FONT_Small, TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY , &PlayersList, NULL , NULL , DrawFlatMenuList, NULL, 0 } ,
+		{ 0, 0, 200, 10, 0, LT_MENU_NEW_JoinWaitingToStart0 /*"waiting for host..."*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 5, 27, 100, 37, SLIDER_Value, LT_MENU_NEW_JoinWaitingToStart1 /*"Num of Players"*/, FONT_Small, TEXTFLAG_CentreY, &NumOfPlayersSlider, NULL, NULL, DrawFlatMenuSlider, { NULL }, 0, 0 },
+		{ 5, 40, 100, 125, 0, "", FONT_Small, TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY , &PlayersList, NULL , NULL , DrawFlatMenuList, { NULL }, 0, 0 } ,
 
-		{ 5, 126, 200, 133, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[3], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 133, 200, 140, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[2], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 140, 200, 147, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[1], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 147, 200, 154, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[0], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 155, 25, 162, 0, LT_MENU_NEW_JoinWaitingToStart2 /*"msg:"*/, FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TitlePlayerMessage, NULL ,SelectFlatMenutext , DrawFlatMenuText, NULL, 0 } ,
+		{ 5, 126, 200, 133, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[3], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 133, 200, 140, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[2], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 140, 200, 147, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[1], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 147, 200, 154, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[0], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 155, 25, 162, 0, LT_MENU_NEW_JoinWaitingToStart2 /*"msg:"*/, FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TitlePlayerMessage, NULL ,SelectFlatMenutext , DrawFlatMenuText, { NULL }, 0, 0 } ,
 
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL, NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL, NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -1755,27 +1784,29 @@ MENU	MENU_NEW_GetTeamPlayers = {
 	"" , GetInitialPlayers, BailMultiplayer , CheckForMenuChange, 0,
 	{
 
-		{ 0, 0, 200, 10, 0, LT_MENU_NEW_GetTeamPlayers0 /*"waiting for host..."*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
-		{ 5, 27, 100, 37, SLIDER_Value, LT_MENU_NEW_GetTeamPlayers1 /*"Num of Players"*/, FONT_Small, TEXTFLAG_CentreY, &NumOfPlayersSlider, NULL, NULL, DrawFlatMenuSlider, NULL, 0 },
-		{ 5, 40, 100, 165, 0, "", FONT_Small, TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY , &PlayersList, NULL , NULL , DrawFlatMenuList, NULL, 0 } ,
+		{ 0, 0, 200, 10, 0, LT_MENU_NEW_GetTeamPlayers0 /*"waiting for host..."*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 5, 27, 100, 37, SLIDER_Value, LT_MENU_NEW_GetTeamPlayers1 /*"Num of Players"*/, FONT_Small, TEXTFLAG_CentreY, &NumOfPlayersSlider, NULL, NULL, DrawFlatMenuSlider, { NULL }, 0, 0 },
+		{ 5, 40, 100, 165, 0, "", FONT_Small, TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY , &PlayersList, NULL , NULL , DrawFlatMenuList, { NULL }, 0, 0 } ,
 
-		{ 5, 126, 200, 133, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[3], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 133, 200, 140, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[2], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 140, 200, 147, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[1], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 147, 200, 154, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[0], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 155, 25, 162, 0, LT_MENU_NEW_GetTeamPlayers2 /*"msg:"*/, FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TitlePlayerMessage, NULL ,SelectFlatMenutext , DrawFlatMenuText, NULL, 0 } ,
+		{ 5, 126, 200, 133, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[3], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 133, 200, 140, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[2], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 140, 200, 147, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[1], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 147, 200, 154, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[0], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 155, 25, 162, 0, LT_MENU_NEW_GetTeamPlayers2 /*"msg:"*/, FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TitlePlayerMessage, NULL ,SelectFlatMenutext , DrawFlatMenuText, { NULL }, 0, 0 } ,
 
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL, NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL, NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 void JoiningExit(MENU *Menu)
 {
+	(void) Menu;
 	network_cleanup();
 }
 
 void JoiningEnter(MENU *Menu)
 {
+	(void) Menu;
 	network_return_t rv;
 
 	DebugPrintf("JoiningEnter\n");
@@ -1836,6 +1867,8 @@ void JoiningEnter(MENU *Menu)
 						"select a different local port." );
 			}
 			break;
+		default:
+			break;
 		}
 		PrintErrorMessage(error_str, 2, &MENU_NEW_ChooseConnectionToJoin, 0);
 		return;
@@ -1857,6 +1890,7 @@ void update_join_status( char* str )
 char show_f1[100] = "( press F1 to retry )";
 void CheckJoinStatus( int * i )
 {
+	(void) i;
 	// disconnect and reconnect if f1 is pressed
 	if ( input_buffer_find( SDLK_F1 ) )
 		network_join( host_address, host_port );
@@ -1895,19 +1929,19 @@ MENU	MENU_NEW_Joining = {
 
 		"" , JoiningEnter, JoiningExit, CheckJoinStatus, TITLE_TIMER_PanToLeftVDU,
 	{
-		{ 0, 0, 200, 20, 0, "", FONT_Medium, TEXTFLAG_CheckForRefresh | TEXTFLAG_CentreX | TEXTFLAG_CentreY, join_status_msg, NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
+		{ 0, 0, 200, 20, 0, "", FONT_Medium, TEXTFLAG_CheckForRefresh | TEXTFLAG_CentreX | TEXTFLAG_CentreY, join_status_msg, NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
 
 		// join in watch mode (add 'if host allows' later)
 //		{ 10, 30, 200, 93, 0, NULL, FONT_Small, TEXTFLAG_CentreY, "YOOYYO TEST", NULL , SelectList , DrawFlatMenuName, NULL, 0 } ,
 
-		{ 0, 15, 200, 30, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_CentreX | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, &show_f1, NULL, NULL, DrawFlatMenuName, NULL, 0 } ,
+		{ 0, 15, 200, 30, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_CentreX | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, &show_f1, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 } ,
 
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENUITEM MENU_ITEM_JoinMultiplayer = 
-		{ 0, 0, 0, 0, 0, "", 0, 0,  NULL, &MENU_NEW_Joining, MenuChange, NULL, NULL, 0  };
+		{ 0, 0, 0, 0, 0, "", 0, 0,  NULL, &MENU_NEW_Joining, MenuChange, NULL, { NULL }, 0, 0 };
 
 #define MAX_GAME_LIST 7
 #define MAX_GAME_LENGTH 100
@@ -1953,12 +1987,14 @@ px_timer_t game_list_timer;
 
 void Enter_ChooseConnectionToJoin( MENU *Menu )
 {
+	(void) Menu;
 	timer_clear( &game_list_timer );
 	UpdateGameList();
 }
 
 void Update_ChooseConnectionToJoin( int * z )
 {
+	(void) z;
 	// check time passed
 	if ( timer_peek( &game_list_timer ) < 2 ) return;
 	timer_run( &game_list_timer );
@@ -1968,33 +2004,33 @@ void Update_ChooseConnectionToJoin( int * z )
 MENU	MENU_NEW_ChooseConnectionToJoin = {
 	"", Enter_ChooseConnectionToJoin, NULL, Update_ChooseConnectionToJoin, TITLE_TIMER_PanToLeftVDU,
 	{
-		{ 0, 10, 200, 10, 0, "Join Multiplayer Game",	FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,				NULL,	NULL,						DrawFlatMenuItem,	NULL, 0  },
+		{ 0, 10, 200, 10, 0, "Join Multiplayer Game",	FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,				NULL,	NULL,						DrawFlatMenuItem, { NULL }, 0, 0 },
 
-		{ 5, 25, 60, 25, 0, "connect",					FONT_Medium,	TEXTFLAG_CentreY,						NULL,				NULL,	SelectConnectionToJoin,		DrawFlatMenuItem,	NULL, 0  },
+		{ 5, 25, 60, 25, 0, "connect",					FONT_Medium,	TEXTFLAG_CentreY,						NULL,				NULL,	SelectConnectionToJoin,		DrawFlatMenuItem, { NULL }, 0, 0 },
 
-		{ 5, 40, 60, 40, 0, "host address:",			FONT_Small,		TEXTFLAG_ForceFit | TEXTFLAG_CentreY,	&TCPAddress,		NULL,	SelectFlatMenutext,			DrawFlatMenuText,	NULL, 0 } ,
-		{ 5, 48, 60, 48, 0,	"host port:",				FONT_Small,		TEXTFLAG_ForceFit | TEXTFLAG_CentreY,	&host_port_str,		NULL,	SelectFlatMenutext,			DrawFlatMenuText,	NULL, 0 } ,
+		{ 5, 40, 60, 40, 0, "host address:",			FONT_Small,		TEXTFLAG_ForceFit | TEXTFLAG_CentreY,	&TCPAddress,		NULL,	SelectFlatMenutext,			DrawFlatMenuText, { NULL }, 0, 0 } ,
+		{ 5, 48, 60, 48, 0,	"host port:",				FONT_Small,		TEXTFLAG_ForceFit | TEXTFLAG_CentreY,	&host_port_str,		NULL,	SelectFlatMenutext,			DrawFlatMenuText, { NULL }, 0, 0 } ,
 
-		{ 5, 60, 60, 60, 0,	"local port:",				FONT_Small,		TEXTFLAG_ForceFit | TEXTFLAG_CentreY,	&local_port_str,	NULL,	SelectFlatMenutext,			DrawFlatMenuText,	NULL, 0 } ,
+		{ 5, 60, 60, 60, 0,	"local port:",				FONT_Small,		TEXTFLAG_ForceFit | TEXTFLAG_CentreY,	&local_port_str,	NULL,	SelectFlatMenutext,			DrawFlatMenuText, { NULL }, 0, 0 } ,
 
 		//
 
-		{ 0, 75, 200, 75, 0, "Public Game List",		FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,				NULL,	NULL,						DrawFlatMenuItem,	NULL, 0 },
-		{ 0, 83, 200, 83, 0, "Select a game bellow to join", FONT_Small,TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,				NULL,	NULL,						DrawFlatMenuItem,	NULL, 0 } ,
+		{ 0, 75, 200, 75, 0, "Public Game List",		FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,				NULL,	NULL,						DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 0, 83, 200, 83, 0, "Select a game bellow to join", FONT_Small,TEXTFLAG_CentreX | TEXTFLAG_CentreY,	NULL,				NULL,	NULL,						DrawFlatMenuItem, { NULL }, 0, 0 } ,
 
 		// number of games
-		{ 5, 97, 60, 97, 0, "Games Found:",			FONT_Small,		TEXTFLAG_CheckForRefresh | TEXTFLAG_CentreY,	&GamesLength,	NULL,	NULL,						DrawFlatMenuText,	NULL, 0 } ,
+		{ 5, 97, 60, 97, 0, "Games Found:",			FONT_Small,		TEXTFLAG_CheckForRefresh | TEXTFLAG_CentreY,	&GamesLength,	NULL,	NULL,						DrawFlatMenuText, { NULL }, 0, 0 } ,
 
 		// list of games
-		{ 5, 111, 200, 111, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)GameList[0], (void *)GameName[0], SelectConnectionToJoin, DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 119, 200, 119, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)GameList[1], (void *)GameName[1], SelectConnectionToJoin, DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 127, 200, 127, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)GameList[2], (void *)GameName[2], SelectConnectionToJoin, DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 135, 200, 135, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)GameList[3], (void *)GameName[3], SelectConnectionToJoin, DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 143, 200, 143, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)GameList[4], (void *)GameName[4], SelectConnectionToJoin, DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 151, 200, 151, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)GameList[5], (void *)GameName[5], SelectConnectionToJoin, DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 159, 200, 159, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)GameList[6], (void *)GameName[6], SelectConnectionToJoin, DrawFlatMenuName, NULL, 0 } ,
+		{ 5, 111, 200, 111, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)GameList[0], (void *)GameName[0], SelectConnectionToJoin, DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 119, 200, 119, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)GameList[1], (void *)GameName[1], SelectConnectionToJoin, DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 127, 200, 127, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)GameList[2], (void *)GameName[2], SelectConnectionToJoin, DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 135, 200, 135, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)GameList[3], (void *)GameName[3], SelectConnectionToJoin, DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 143, 200, 143, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)GameList[4], (void *)GameName[4], SelectConnectionToJoin, DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 151, 200, 151, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)GameList[5], (void *)GameName[5], SelectConnectionToJoin, DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 159, 200, 159, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)GameList[6], (void *)GameName[6], SelectConnectionToJoin, DrawFlatMenuName, { NULL }, 0, 0 } ,
 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2002,19 +2038,19 @@ MENU	MENU_NEW_ChooseConnectionToJoin = {
 MENU	MENU_NEW_ChangeBike = {
 	"", InitBikeListVDU, KillBikeChar, NULL, 0,
 	{
-		{ 0, 0, 200 , 20, 0, "", FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY , &bike_name, NULL, NULL, DrawFlatMenuName, NULL, 0 } ,
-		{ 15, 20, 135 , 128, 0, "", FONT_Small, TEXTFLAG_ForceFit , &biker_text, NULL, NULL, DrawFlatMenuName, NULL, 0 } ,
+		{ 0, 0, 200 , 20, 0, "", FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY , &bike_name, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 15, 20, 135 , 128, 0, "", FONT_Small, TEXTFLAG_ForceFit , &biker_text, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 } ,
 
-		{ 27, 130, 72 , 137, SLIDER_Bike, LT_MENU_NEW_ChangeBike0 /*"speed"*/, FONT_Small, TEXTFLAG_CentreY , &SpeedFeat, NULL, NULL, DrawFlatMenuSlider, NULL, 0 } ,
-		{ 27, 137, 72 , 144, SLIDER_Bike, LT_MENU_NEW_ChangeBike1 /*"accel"*/, FONT_Small, TEXTFLAG_CentreY , &AccelFeat, NULL, NULL, DrawFlatMenuSlider, NULL, 0 } ,
-		{ 65, 144, 110 , 151, SLIDER_Bike, LT_MENU_NEW_ChangeBike2 /*"handling"*/, FONT_Small, TEXTFLAG_CentreY , &HandleFeat, NULL, NULL, DrawFlatMenuSlider, NULL, 0 } ,
+		{ 27, 130, 72 , 137, SLIDER_Bike, LT_MENU_NEW_ChangeBike0 /*"speed"*/, FONT_Small, TEXTFLAG_CentreY , &SpeedFeat, NULL, NULL, DrawFlatMenuSlider, { NULL }, 0, 0 } ,
+		{ 27, 137, 72 , 144, SLIDER_Bike, LT_MENU_NEW_ChangeBike1 /*"accel"*/, FONT_Small, TEXTFLAG_CentreY , &AccelFeat, NULL, NULL, DrawFlatMenuSlider, { NULL }, 0, 0 } ,
+		{ 65, 144, 110 , 151, SLIDER_Bike, LT_MENU_NEW_ChangeBike2 /*"handling"*/, FONT_Small, TEXTFLAG_CentreY , &HandleFeat, NULL, NULL, DrawFlatMenuSlider, { NULL }, 0, 0 } ,
 		
-		{ 114, 130, 157 , 137, SLIDER_Bike, LT_MENU_NEW_ChangeBike3 /*"shield"*/, FONT_Small, TEXTFLAG_CentreY , &ShieldFeat, NULL, NULL, DrawFlatMenuSlider, NULL, 0 } ,
-		{ 114, 137, 157 , 144, SLIDER_Bike, LT_MENU_NEW_ChangeBike4 /*"hull"*/, FONT_Small, TEXTFLAG_CentreY , &HullFeat, NULL, NULL, DrawFlatMenuSlider, NULL, 0 } ,
+		{ 114, 130, 157 , 137, SLIDER_Bike, LT_MENU_NEW_ChangeBike3 /*"shield"*/, FONT_Small, TEXTFLAG_CentreY , &ShieldFeat, NULL, NULL, DrawFlatMenuSlider, { NULL }, 0, 0 } ,
+		{ 114, 137, 157 , 144, SLIDER_Bike, LT_MENU_NEW_ChangeBike4 /*"hull"*/, FONT_Small, TEXTFLAG_CentreY , &HullFeat, NULL, NULL, DrawFlatMenuSlider, { NULL }, 0, 0 } ,
 
-		{ 125 , 20, 200, 130, 0, "" , FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY , NULL, NULL , NULL , LoadBikeChar, NULL, 0},
+		{ 125 , 20, 200, 130, 0, "" , FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY , NULL, NULL , NULL , LoadBikeChar, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0,"", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0,"", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 
 	}
 };
@@ -2022,13 +2058,13 @@ MENU	MENU_NEW_ChangeBike = {
 MENU	MENU_NEW_ChoosePlayer = {
 	"", InitVDUPilotMenu, KillBikeChar, NULL, 0,
 	{
-		{ 0, 0, 200, 20, 0, LT_MENU_NEW_ChoosePlayer0 /*"Choose Player"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL , NULL , DrawFlatMenuItem, NULL, 0 } ,
-		{ 125 , 130, 200, 150, 0, "" , FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_CheckForRefresh, &bike_name, NULL , NULL , DrawFlatMenuName, NULL, 0},
-		{ 15 , 30, 100, 150, 0, LT_MENU_NEW_ChoosePlayer1 /*"list..."*/ , FONT_Small, TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY , &PilotList, NULL , NULL , DrawFlatMenuList, NULL, 0},
+		{ 0, 0, 200, 20, 0, LT_MENU_NEW_ChoosePlayer0 /*"Choose Player"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL , NULL , DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 125 , 130, 200, 150, 0, "" , FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_CheckForRefresh, &bike_name, NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 },
+		{ 15 , 30, 100, 150, 0, LT_MENU_NEW_ChoosePlayer1 /*"list..."*/ , FONT_Small, TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY , &PilotList, NULL , NULL , DrawFlatMenuList, { NULL }, 0, 0 },
 
-		{ 125 , 20, 200, 130, 0, "" , FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY , NULL, NULL , NULL , LoadBikeChar, NULL, 0},
+		{ 125 , 20, 200, 130, 0, "" , FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY , NULL, NULL , NULL , LoadBikeChar, { NULL }, 0, 0 },
 			
-		{ -1, -1, 0, 0, 0,"", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0,"", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 
 	}
 };
@@ -2036,11 +2072,11 @@ MENU	MENU_NEW_ChoosePlayer = {
 MENU	MENU_NEW_NewPlayer = {
 	"", InitPilotName, ExitBikerMenu, NULL, TITLE_TIMER_PanToRightVDU,
 	{
-		{ 0, 0, 200, 20, 0, LT_MENU_NEW_NewPlayer0 /*"Enter Player Name"*/, FONT_Medium, TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
+		{ 0, 0, 200, 20, 0, LT_MENU_NEW_NewPlayer0 /*"Enter Player Name"*/, FONT_Medium, TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 
-		{ 15 , 50, 15, 70, 0, "" , FONT_Medium, TEXTFLAG_SuppressHighlight | TEXTFLAG_AutoSelect | TEXTFLAG_ForceFit | TEXTFLAG_CentreY , &PilotName, NULL, SelectFlatMenutext, DrawFlatMenuText, NULL, 0},
+		{ 15 , 50, 15, 70, 0, "" , FONT_Medium, TEXTFLAG_SuppressHighlight | TEXTFLAG_AutoSelect | TEXTFLAG_ForceFit | TEXTFLAG_CentreY , &PilotName, NULL, SelectFlatMenutext, DrawFlatMenuText, { NULL }, 0, 0 },
 						 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };										 
 
@@ -2048,12 +2084,12 @@ MENU MENU_NEW_ChangePlayerName = {
 	"", InitPilotReName, MoveConfigFile, NULL, TITLE_TIMER_PanToRightVDU,
 	{
 		
-		{ 0, 0, 200, 20, 0, LT_MENU_NEW_ChangePlayerName0 /*"Enter new Name"*/, FONT_Medium, TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
+		{ 0, 0, 200, 20, 0, LT_MENU_NEW_ChangePlayerName0 /*"Enter new Name"*/, FONT_Medium, TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 
-		{ 15 , 50, 15, 70, 0, "" , FONT_Medium, TEXTFLAG_SuppressHighlight | TEXTFLAG_AutoSelect | TEXTFLAG_ForceFit | TEXTFLAG_CentreY , &PilotReName, NULL, SelectFlatMenutext, DrawFlatMenuText, NULL, 0},
+		{ 15 , 50, 15, 70, 0, "" , FONT_Medium, TEXTFLAG_SuppressHighlight | TEXTFLAG_AutoSelect | TEXTFLAG_ForceFit | TEXTFLAG_CentreY , &PilotReName, NULL, SelectFlatMenutext, DrawFlatMenuText, { NULL }, 0, 0 },
 		
 						 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2062,23 +2098,23 @@ MENU	MENU_NEW_ChangeBikeComputer;
 MENU	MENU_NEW_SelectBiker = {
 	"", NewInitBikeMenu, ExitBikerMenu, NULL, TITLE_TIMER_PanToRightVDU,
 	{
-		{ 5 , 0, 195, 20, 0, "" , FONT_Large, TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY , (void *)biker_name, NULL , NULL , DrawFlatMenuName, NULL, 0},
-		{ 15 , 25, 85, 45, 0, LT_MENU_NEW_SelectBiker0 /*"Choose Player"*/ , FONT_Small, TEXTFLAG_CentreY , NULL, &MENU_NEW_ChoosePlayer , MenuChange , DrawFlatMenuItem, NULL, 0},
-		{ 15 , 45, 85, 65, 0, LT_MENU_NEW_SelectBiker1 /*"New Player"*/ , FONT_Small, TEXTFLAG_CentreY , NULL, &MENU_NEW_NewPlayer, MenuChange, DrawFlatMenuItem, NULL, 0},
-		{ 15 , 65, 85, 85, 0, LT_MENU_NEW_SelectBiker2 /*"rename player"*/ , FONT_Small, TEXTFLAG_CentreY , NULL, &MENU_NEW_ChangePlayerName , MenuChange , DrawFlatMenuItem, NULL, 0},
-		{ 15 , 85, 85, 105, 0, LT_MENU_NEW_SelectBiker3 /*"Change Bike"*/ , FONT_Small, TEXTFLAG_CentreY , NULL, &MENU_NEW_ChangeBike , MenuChange , DrawFlatMenuItem, NULL, 0},
-		{ 15 , 105, 85, 125, 0, LT_MENU_NEW_SelectBiker4 /*"Change Bike computer"*/ , FONT_Small, TEXTFLAG_CentreY , NULL, &MENU_NEW_ChangeBikeComputer , MenuChange , DrawFlatMenuItem, NULL, 0},
-		{ 15 , 125, 85, 145, 0, LT_MENU_NEW_SelectBiker5 /*"Exit"*/ , FONT_Small, TEXTFLAG_CentreY , NULL, NULL , MenuItemBack , DrawFlatMenuItem, NULL, 0},
-		{ 125 , 130, 200, 150, 0, "" , FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY , &bike_name, NULL , NULL , DrawFlatMenuName, NULL, 0},
+		{ 5 , 0, 195, 20, 0, "" , FONT_Large, TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY , (void *)biker_name, NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 },
+		{ 15 , 25, 85, 45, 0, LT_MENU_NEW_SelectBiker0 /*"Choose Player"*/ , FONT_Small, TEXTFLAG_CentreY , NULL, &MENU_NEW_ChoosePlayer , MenuChange , DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 15 , 45, 85, 65, 0, LT_MENU_NEW_SelectBiker1 /*"New Player"*/ , FONT_Small, TEXTFLAG_CentreY , NULL, &MENU_NEW_NewPlayer, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 15 , 65, 85, 85, 0, LT_MENU_NEW_SelectBiker2 /*"rename player"*/ , FONT_Small, TEXTFLAG_CentreY , NULL, &MENU_NEW_ChangePlayerName , MenuChange , DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 15 , 85, 85, 105, 0, LT_MENU_NEW_SelectBiker3 /*"Change Bike"*/ , FONT_Small, TEXTFLAG_CentreY , NULL, &MENU_NEW_ChangeBike , MenuChange , DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 15 , 105, 85, 125, 0, LT_MENU_NEW_SelectBiker4 /*"Change Bike computer"*/ , FONT_Small, TEXTFLAG_CentreY , NULL, &MENU_NEW_ChangeBikeComputer , MenuChange , DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 15 , 125, 85, 145, 0, LT_MENU_NEW_SelectBiker5 /*"Exit"*/ , FONT_Small, TEXTFLAG_CentreY , NULL, NULL , MenuItemBack , DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 125 , 130, 200, 150, 0, "" , FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY , &bike_name, NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 },
 
-		{ 125 , 20, 200, 130, 0, "" , FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY , NULL, NULL , NULL , LoadBikeChar, NULL, 0},
+		{ 125 , 20, 200, 130, 0, "" , FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY , NULL, NULL , NULL , LoadBikeChar, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0,  "",0, 0, NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0,  "",0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };										 
 
 MENUITEM BikeCharItem = 
-		{ 125 , 20, 200, 130, 0, "" , FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY , NULL, NULL , NULL , LoadBikeChar, NULL, 0};
+		{ 125 , 20, 200, 130, 0, "" , FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY , NULL, NULL , NULL , LoadBikeChar, { NULL }, 0, 0 };
 
 #ifdef DEMO_SUPPORT
 
@@ -2128,36 +2164,36 @@ bool InGameLoadASinglePlayerGame( MENUITEM * Item )
 MENU	MENU_LoadSavedGame = {
 	LT_MENU_LoadSavedGame0/*"Load Saved Game"*/, InitLoadSavedGameList, NULL, NULL, 0,
 	{
-		{ 100 , 128, 0, 0, 0, LT_MENU_LoadSavedGame1/*"Choose From..."*/, 0, 0, &LoadSavedGameList, InGameLoadASinglePlayerGame, SelectList , DrawList, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 100 , 128, 0, 0, 0, LT_MENU_LoadSavedGame1/*"Choose From..."*/, 0, 0, &LoadSavedGameList, InGameLoadASinglePlayerGame, SelectList , DrawList, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_NEW_Sound = {
 	LT_MENU_NEW_Sound0 /*"sound"*/ , NULL, ExitSoundMenu, SetSoundLevels, TITLE_TIMER_NormalPanToRightVDU,
 	{
-		{ 0,	0,		200,	20,	0, LT_MENU_NEW_Sound1 /*"sound options"		*/, FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,		NULL,								NULL, NULL,							DrawFlatMenuItem,		NULL, 0 } ,
-		{ 10,	40,	100,	50,	0, LT_MENU_NEW_Sound2 /*"sfx volume"			*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&SfxSlider,						NULL, SelectSlider,				DrawFlatMenuSlider,		NULL, 0 } ,
-		{ 10,	60,	100,	70,	0, LT_MENU_NEW_Sound4 /*"bike engines"		*/, FONT_Small,		TEXTFLAG_CentreY,										&BikeEnginesOn,				NULL, SelectFlatMenuToggle,	DrawFlatMenuToggle,	NULL, 0 } ,
-		{ 0,	80,	200,	100,	0, LT_MENU_NEW_Sound5 /*"speech options"	*/, FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,		NULL,								NULL, NULL,							DrawFlatMenuItem,		NULL, 0 } ,
-		{ 10, 100,	100,	110,	0, LT_MENU_NEW_Sound6 /*"biker speech"		*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&BikerSpeechSlider,			NULL, SelectSlider,				DrawFlatMenuSlider,		NULL, 0 } ,
-		{ 10, 110,	100,	120,	0, LT_MENU_NEW_Sound7 /*"bike computer"		*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&BikeCompSpeechSlider,	NULL, SelectSlider,				DrawFlatMenuSlider,		NULL, 0 } ,
-		{ 10,	120,	100,	130,	0, LT_MENU_NEW_Sound8 /*"flag sfx"				*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&FlagSfxSlider,					NULL, SelectSlider,				DrawFlatMenuSlider,		NULL, 0 } ,
+		{ 0,	0,		200,	20,	0, LT_MENU_NEW_Sound1 /*"sound options"		*/, FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,		NULL,								NULL, NULL,							DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 10,	40,	100,	50,	0, LT_MENU_NEW_Sound2 /*"sfx volume"			*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&SfxSlider,						NULL, SelectSlider,				DrawFlatMenuSlider, { NULL }, 0, 0 } ,
+		{ 10,	60,	100,	70,	0, LT_MENU_NEW_Sound4 /*"bike engines"		*/, FONT_Small,		TEXTFLAG_CentreY,										&BikeEnginesOn,				NULL, SelectFlatMenuToggle,	DrawFlatMenuToggle, { NULL }, 0, 0 } ,
+		{ 0,	80,	200,	100,	0, LT_MENU_NEW_Sound5 /*"speech options"	*/, FONT_Medium,	TEXTFLAG_CentreX | TEXTFLAG_CentreY,		NULL,								NULL, NULL,							DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 10, 100,	100,	110,	0, LT_MENU_NEW_Sound6 /*"biker speech"		*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&BikerSpeechSlider,			NULL, SelectSlider,				DrawFlatMenuSlider, { NULL }, 0, 0 } ,
+		{ 10, 110,	100,	120,	0, LT_MENU_NEW_Sound7 /*"bike computer"		*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&BikeCompSpeechSlider,	NULL, SelectSlider,				DrawFlatMenuSlider, { NULL }, 0, 0 } ,
+		{ 10,	120,	100,	130,	0, LT_MENU_NEW_Sound8 /*"flag sfx"				*/, FONT_Small,		TEXTFLAG_AutoSelect | TEXTFLAG_CentreY,	&FlagSfxSlider,					NULL, SelectSlider,				DrawFlatMenuSlider, { NULL }, 0, 0 } ,
 		
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_NEW_InGameSound = {
 	LT_MENU_NEW_InGameSound0 /*"sound"*/ , NULL, NULL, SetSoundLevels, 0,
 	{
-		{ 200, 128				 , 0, 0, 0, LT_MENU_NEW_InGameSound1 /*"sfx volume    "		*/, 0, 0, &SfxSlider,						NULL,						SelectSlider,	DrawSlider,		NULL, 0 },
-		{ 200, 128 + (2*16)	 , 0, 0, 0, LT_MENU_NEW_InGameSound3 /*"bike engines  "		*/, 0, 0, &BikeEnginesOn,				ToggleBikeEngines,	SelectToggle,	DrawToggle,	NULL, 0 },
-		{ 200, 128 + (3*16)  , 0, 0, 0, LT_MENU_NEW_InGameSound4 /*"biker volume  "		*/, 0, 0, &BikerSpeechSlider,			NULL,						SelectSlider,	DrawSlider,		NULL, 0 },
-		{ 200, 128 + (4*16)  , 0, 0, 0, LT_MENU_NEW_InGameSound5 /*"bike computer "	*/, 0, 0, &BikeCompSpeechSlider,	NULL,						SelectSlider,	DrawSlider,		NULL, 0 },
-		{ 200, 128 + (5*16)  , 0, 0, 0, LT_MENU_NEW_InGameSound6 /*"flag sfx "				*/, 0, 0, &FlagSfxSlider,					NULL,						SelectSlider,	DrawSlider,		NULL, 0 },
+		{ 200, 128				 , 0, 0, 0, LT_MENU_NEW_InGameSound1 /*"sfx volume    "		*/, 0, 0, &SfxSlider,						NULL,						SelectSlider,	DrawSlider, { NULL }, 0, 0 },
+		{ 200, 128 + (2*16)	 , 0, 0, 0, LT_MENU_NEW_InGameSound3 /*"bike engines  "		*/, 0, 0, &BikeEnginesOn,				ToggleBikeEngines,	SelectToggle,	DrawToggle, { NULL }, 0, 0 },
+		{ 200, 128 + (3*16)  , 0, 0, 0, LT_MENU_NEW_InGameSound4 /*"biker volume  "		*/, 0, 0, &BikerSpeechSlider,			NULL,						SelectSlider,	DrawSlider, { NULL }, 0, 0 },
+		{ 200, 128 + (4*16)  , 0, 0, 0, LT_MENU_NEW_InGameSound5 /*"bike computer "	*/, 0, 0, &BikeCompSpeechSlider,	NULL,						SelectSlider,	DrawSlider, { NULL }, 0, 0 },
+		{ 200, 128 + (5*16)  , 0, 0, 0, LT_MENU_NEW_InGameSound6 /*"flag sfx "				*/, 0, 0, &FlagSfxSlider,					NULL,						SelectSlider,	DrawSlider, { NULL }, 0, 0 },
 		
-		{	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2188,15 +2224,15 @@ char CurrentSavedGameEnemiesKilled[ MAX_SAVEDGAME_INFO_LENGTH ];
 MENU	MENU_NEW_LoadGame = {
 	"" , InitTitleLoad , ExitTitleLoad, NULL, 0,
 	{
-		{ 0,  0, 200,  30, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, &CurrentSavedGameLevel,           NULL, NULL, DrawFlatMenuName, NULL, 0 },
-		{ 0, 30, 200,  60, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, &CurrentSavedGameDate,            NULL, NULL, DrawFlatMenuName, NULL, 0 },
-		{ 0, 60, 200,  90, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, &CurrentSavedGameEnemiesKilled,   NULL, NULL, DrawFlatMenuName, NULL, 0 },
-		{ 0, 90, 200, 120, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, &CurrentSavedGameTimeLevelPlayed, NULL, NULL, DrawFlatMenuName, NULL, 0 },
+		{ 0,  0, 200,  30, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, &CurrentSavedGameLevel,           NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		{ 0, 30, 200,  60, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, &CurrentSavedGameDate,            NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		{ 0, 60, 200,  90, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, &CurrentSavedGameEnemiesKilled,   NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		{ 0, 90, 200, 120, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, &CurrentSavedGameTimeLevelPlayed, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
 
-		{ 0,   120,  20, 170, 0, "", FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY , &LoadSavedGameList, NULL, NULL, DrawLeftArrow,  NULL, 0 },
-		{ 180, 120, 200, 170, 0, "", FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY , &LoadSavedGameList, NULL, NULL, DrawRightArrow, NULL, 0 },
+		{ 0,   120,  20, 170, 0, "", FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY , &LoadSavedGameList, NULL, NULL, DrawLeftArrow, { NULL }, 0, 0 },
+		{ 180, 120, 200, 170, 0, "", FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY , &LoadSavedGameList, NULL, NULL, DrawRightArrow, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2204,28 +2240,28 @@ MENU	MENU_NEW_LoadGame = {
 MENU	MENU_NEW_RestoreGame = {
 	"", NULL, NULL, NULL, TITLE_TIMER_PanToLeftVDU,
 	{
-		{ 0, 0, 200, 20, 0, LT_MENU_NEW_RestoreGame0 /*"Restore Game"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, NULL, 0  },
+		{ 0, 0, 200, 20, 0, LT_MENU_NEW_RestoreGame0 /*"Restore Game"*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 #ifdef DEMO_SUPPORT
 		{ 5, 30, 100, 40, 0, LT_MENU_NEW_RestoreGame1 /*"Play Demo"*/, FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, &MENU_NEW_DemoPlayBack, MenuChange, DrawFlatMenuItem, NULL, 0  },
 		{ 5, 50, 100, 60, 0, LT_MENU_NEW_RestoreGame2 /*"Clean Demo"*/, FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, &MENU_NEW_DemoCleaning, MenuChange, DrawFlatMenuItem, NULL, 0  },
 #endif
-		{ 5, 70, 100, 80, 0, LT_MENU_NEW_RestoreGame3 /*"load game"*/, FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, &MENU_NEW_LoadGame, MenuChange, DrawFlatMenuItem, NULL, 0  },
+		{ 5, 70, 100, 80, 0, LT_MENU_NEW_RestoreGame3 /*"load game"*/, FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,  NULL, &MENU_NEW_LoadGame, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 },
 						 
-		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_NEW_Options = {
 	"", SetDiscStatus, NULL, NULL, TITLE_TIMER_ChooseDiscPan, 
 	{
-		{ 0, TITLE_MODEL_Disc1, 0, 0, 5,LT_MENU_NEW_Options0 /*"Options"*/, 0, 0, NULL, NULL, NULL, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc2, 0, 0, 8, LT_MENU_NEW_Options1 /*"Sound"*/, 0, 0, NULL, &MENU_NEW_Sound, MenuChange, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc3, 0, 0, 14, LT_MENU_NEW_Options2 /*"Visuals"*/, 0, 0, NULL, &MENU_NEW_Visuals, MenuChange, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc4, 0, 0, 2, LT_MENU_NEW_Options3 /*"back"*/, 0, 0, NULL, NULL, MenuItemBack, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc5, 0, 0, 2, "blank", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc6, 0, 0, 2, "Blank", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 },
+		{ 0, TITLE_MODEL_Disc1, 0, 0, 5,LT_MENU_NEW_Options0 /*"Options"*/, 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc2, 0, 0, 8, LT_MENU_NEW_Options1 /*"Sound"*/, 0, 0, NULL, &MENU_NEW_Sound, MenuChange, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc3, 0, 0, 14, LT_MENU_NEW_Options2 /*"Visuals"*/, 0, 0, NULL, &MENU_NEW_Visuals, MenuChange, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc4, 0, 0, 2, LT_MENU_NEW_Options3 /*"back"*/, 0, 0, NULL, NULL, MenuItemBack, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc5, 0, 0, 2, "blank", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc6, 0, 0, 2, "Blank", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0, "", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2233,14 +2269,14 @@ MENU	MENU_NEW_Options = {
 MENU	MENU_NEW_Setup = {
 	"", NULL, NULL, NULL, TITLE_TIMER_ChooseDiscPan,
 	{
-		{ 0, TITLE_MODEL_Disc1, 0, 0, 4,LT_MENU_NEW_Setup0 /*"Setup Biker"*/, 0, 0, NULL, NULL, NULL, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc2, 0, 0, 6, LT_MENU_NEW_Setup1 /*"Select Bike"*/, 0, 0, NULL, &MENU_NEW_SelectBiker, MenuChange, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc3, 0, 0, 12, LT_MENU_NEW_Setup2 /*"Controls"*/, 0, 0, NULL, &MENU_NEW_Controls, MenuChange, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc4, 0, 0, 4, LT_MENU_NEW_Setup3 /*"Weapons"*/, 0, 0, NULL, &MENU_NEW_Weapons, MenuChange , NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc5, 0, 0, 3, "back"/*"back"*/, 0, 0, NULL, NULL, MenuItemBack, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc6, 0, 0, 2, "Blank", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 },
+		{ 0, TITLE_MODEL_Disc1, 0, 0, 4,LT_MENU_NEW_Setup0 /*"Setup Biker"*/, 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc2, 0, 0, 6, LT_MENU_NEW_Setup1 /*"Select Bike"*/, 0, 0, NULL, &MENU_NEW_SelectBiker, MenuChange, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc3, 0, 0, 12, LT_MENU_NEW_Setup2 /*"Controls"*/, 0, 0, NULL, &MENU_NEW_Controls, MenuChange, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc4, 0, 0, 4, LT_MENU_NEW_Setup3 /*"Weapons"*/, 0, 0, NULL, &MENU_NEW_Weapons, MenuChange , NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc5, 0, 0, 3, "back"/*"back"*/, 0, 0, NULL, NULL, MenuItemBack, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc6, 0, 0, 2, "Blank", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0, "", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };  
 
@@ -2248,14 +2284,14 @@ MENU	MENU_NEW_Setup = {
 MENU	MENU_NEW_Battle = {
 	"", InitBattleMenu, NULL, NULL, TITLE_TIMER_ChooseDiscPan, 
 	{
-		{ 0, TITLE_MODEL_Disc1, 0, 0, 3, LT_MENU_NEW_Battle0 /*"death match"*/, 0, 0, NULL, NULL, NULL, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc2, 0, 0, 2, LT_MENU_NEW_Battle1 /*"Create Game"*/, 0, 0, NULL, &MENU_NEW_CreateGame, MenuChange, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc3, 0, 0, 2, LT_MENU_NEW_Battle2 /*"Join Game"  */, 0, 0, NULL, &MENU_NEW_ChooseConnectionToJoin, MenuChange, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc4, 0, 0, 3, LT_MENU_NEW_Battle3 /*"back"       */, 0, 0, NULL, NULL, MenuItemBack, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc5, 0, 0, 2, "Blank", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc6, 0, 0, 2, "Blank", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 },
+		{ 0, TITLE_MODEL_Disc1, 0, 0, 3, LT_MENU_NEW_Battle0 /*"death match"*/, 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc2, 0, 0, 2, LT_MENU_NEW_Battle1 /*"Create Game"*/, 0, 0, NULL, &MENU_NEW_CreateGame, MenuChange, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc3, 0, 0, 2, LT_MENU_NEW_Battle2 /*"Join Game"  */, 0, 0, NULL, &MENU_NEW_ChooseConnectionToJoin, MenuChange, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc4, 0, 0, 3, LT_MENU_NEW_Battle3 /*"back"       */, 0, 0, NULL, NULL, MenuItemBack, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc5, 0, 0, 2, "Blank", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc6, 0, 0, 2, "Blank", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0, "", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2263,14 +2299,14 @@ MENU	MENU_NEW_Battle = {
 MENU	MENU_NEW_MissionMenu = {
 	"", InitDifficultyLevel, NULL, NULL, TITLE_TIMER_ChooseDiscPan, 
 	{
-		{ 0, TITLE_MODEL_Disc1, 0, 0, 0,LT_MENU_NEW_MissionMenu0 /*"single player"*/, 0, 0, NULL, NULL, NULL, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc2, 0, 0, 4, LT_MENU_NEW_MissionMenu1 /*"Start Game"*/, 0, 0, NULL, &MENU_NEW_StartSinglePlayer, MenuChange, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc3, 0, 0, 6, "", 0, TEXTFLAG_AutoSelect, NULL, NULL, DifficultySet, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc4, 0, 0, 2, LT_MENU_NEW_MissionMenu2 /*"back"*/, 0, 0, NULL, NULL, MenuItemBack, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc5, 0, 0, 2, "Blank", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc6, 0, 0, 2, "Blank", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 },
+		{ 0, TITLE_MODEL_Disc1, 0, 0, 0,LT_MENU_NEW_MissionMenu0 /*"single player"*/, 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc2, 0, 0, 4, LT_MENU_NEW_MissionMenu1 /*"Start Game"*/, 0, 0, NULL, &MENU_NEW_StartSinglePlayer, MenuChange, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc3, 0, 0, 6, "", 0, TEXTFLAG_AutoSelect, NULL, NULL, DifficultySet, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc4, 0, 0, 0, LT_MENU_NEW_Start5 /*"load Game"*/, 0, 0, NULL, &MENU_NEW_RestoreGame, MenuChange, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc5, 0, 0, 3, LT_MENU_NEW_MissionMenu2 /*"back"*/, 0, 0, NULL, NULL, MenuItemBack, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc6, 0, 0, 2, "Blank", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 },
 
-		{ -1, -1, 0, 0, 0, "", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2278,24 +2314,25 @@ MENU	MENU_NEW_MissionMenu = {
 MENU	MENU_NEW_Start = {
 	"", InitStartMenu, NULL, NULL, TITLE_TIMER_ChooseDiscPan,
 	{
-		{ 0, TITLE_MODEL_Disc1, 0, 0, 1, LT_MENU_NEW_Start1 /*"single player" */, 0, 0, NULL, &MENU_NEW_MissionMenu, MenuChange, NULL, NULL, 0 },
+		{ 0, TITLE_MODEL_Disc1, 0, 0, 1, LT_MENU_NEW_Start1 /*"single player" */, 0, 0, NULL, &MENU_NEW_MissionMenu, MenuChange, NULL, { NULL }, 0, 0 },
 		//{ 0, TITLE_MODEL_Disc1, 0, 0, 0, "CoOp",                                  0, 0, NULL, &MENU_NEW_CoOp,        MenuChange, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc2, 0, 0, 0, LT_MENU_NEW_Start2 /*"death match"   */, 0, 0, NULL, &MENU_NEW_Battle,      MenuChange, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc3, 0, 0, 0, LT_MENU_NEW_Start3 /*"Setup Biker"   */, 0, 0, NULL, &MENU_NEW_Setup,       MenuChange, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc4, 0, 0, 0, LT_MENU_NEW_Start5 /*"load Game"     */, 0, 0, NULL, &MENU_NEW_RestoreGame, MenuChange, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc5, 0, 0, 0, LT_MENU_NEW_Start6 /*"Options"       */, 0, 0, NULL, &MENU_NEW_Options,     MenuChange, NULL, NULL, 0 },
-		{ 0, TITLE_MODEL_Disc6, 0, 0, 0, LT_MENU_NEW_Start7 /*"Exit"          */, 0, 0, NULL, NULL,                  SelectQuit, NULL, NULL, 0 } ,
+		{ 0, TITLE_MODEL_Disc2, 0, 0, 0, LT_MENU_NEW_Start2 /*"death match"   */, 0, 0, NULL, &MENU_NEW_Battle,      MenuChange, NULL, { NULL }, 0, 0 },
+		// disc labels: disc3 frame 16 = ETERNITY ( m-ptext3 ), disc4 frame 8 = SETUP BIKER ( m-tpaged ); load game is in the single player menu
+		{ 0, TITLE_MODEL_Disc3, 0, 0, 16, "Eternity",                                0, 0, NULL, &MENU_NEW_StartEternity, MenuChange, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc4, 0, 0, 8, LT_MENU_NEW_Start3 /*"Setup Biker"   */, 0, 0, NULL, &MENU_NEW_Setup,       MenuChange, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc5, 0, 0, 0, LT_MENU_NEW_Start6 /*"Options"       */, 0, 0, NULL, &MENU_NEW_Options,     MenuChange, NULL, { NULL }, 0, 0 },
+		{ 0, TITLE_MODEL_Disc6, 0, 0, 0, LT_MENU_NEW_Start7 /*"Exit"          */, 0, 0, NULL, NULL,                  SelectQuit, NULL, { NULL }, 0, 0 } ,
 
-		{ -1, -1, 0, 0, 0, "", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_STATS_Start = {
 	"a", InitStartMenu, NULL, NULL, TITLE_TIMER_NormalPanToRightVDU,
 	{
-		{ 0, 0, 200, 20, 0, "press enter", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL , GoToNextLevel , DrawFlatMenuItem, NULL, 0 } ,
+		{ 0, 0, 200, 20, 0, "press enter", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL , GoToNextLevel , DrawFlatMenuItem, { NULL }, 0, 0 } ,
 		
-		{ -1, -1, 0, 0, 0, "", 0, 0, NULL, NULL, NULL, NULL, NULL, 0 }
+		{ -1, -1, 0, 0, 0, "", 0, 0, NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2313,26 +2350,28 @@ bool quick_text_timer_ok( void )
 }
 void InitQuickText( MENU *Menu )
 {
+	(void) Menu;
 	if(!quick_text_timer_ok())
 		MenuExit();
 }
 void QuitQuickText( MENU *Menu )
 {
+	(void) Menu;
 	timer_run(&quick_text_timer);
 }
 
 MENU	MENU_QuickTextSend = {
 	"" , InitQuickText, QuitQuickText, NULL, 0,
 	{
-		{ 48, 144, 0, 0, 0, "Message: "/*"Message: "*/, 0, TEXTFLAG_AutoSelect, &QuickText, NULL,  SelectText, DrawTextItem, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 48, 144, 0, 0, 0, "Message: "/*"Message: "*/, 0, TEXTFLAG_AutoSelect, &QuickText, NULL,  SelectText, DrawTextItem, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 MENU	MENU_QuickTextSendWhisper = {
 	"" , InitQuickText, NULL, NULL, 0,
 	{
-		{ 48, 144, 0, 0, 0, LT_MENU_QuickTextSendWhisper0 /*"Whisper Message: "*/, 0, TEXTFLAG_AutoSelect, &QuickTextWhisper, NULL,  SelectText, DrawTextItem, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 48, 144, 0, 0, 0, LT_MENU_QuickTextSendWhisper0 /*"Whisper Message: "*/, 0, TEXTFLAG_AutoSelect, &QuickTextWhisper, NULL,  SelectText, DrawTextItem, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2340,43 +2379,43 @@ MENU	MENU_QuickTextSendWhisper = {
 MENU	MENU_EditMacro1 = {
 	LT_MENU_EditMacro10 /*"Edit Message 1"*/ , NULL, NULL, NULL, 0,
 	{
-		{ 48, 144, 0, 0, 0, LT_MENU_EditMacro11 /*"Enter Message 1 "*/, 0, 0, &MacroText1, NULL,  SelectText, DrawTextItem, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 48, 144, 0, 0, 0, LT_MENU_EditMacro11 /*"Enter Message 1 "*/, 0, 0, &MacroText1, NULL,  SelectText, DrawTextItem, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 MENU	MENU_EditMacro2 = {
 	LT_MENU_EditMacro20 /*"Edit Message 2"*/ , NULL, NULL, NULL, 0,
 	{
-		{ 48, 144, 0, 0, 0, LT_MENU_EditMacro21 /*"Enter Message 2 "*/, 0, 0, &MacroText2, NULL,  SelectText, DrawTextItem, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" ,0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 48, 144, 0, 0, 0, LT_MENU_EditMacro21 /*"Enter Message 2 "*/, 0, 0, &MacroText2, NULL,  SelectText, DrawTextItem, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" ,0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_EditMacro3 = {
 	LT_MENU_EditMacro30/*"Edit Message 1"*/ , NULL, NULL, NULL, 0,
 	{
-		{ 100, 144, 0, 0, 0, LT_MENU_EditMacro31/*"Enter Message 3 "*/, 0, 0, &MacroText3, NULL,  SelectText, DrawTextItem, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 100, 144, 0, 0, 0, LT_MENU_EditMacro31/*"Enter Message 3 "*/, 0, 0, &MacroText3, NULL,  SelectText, DrawTextItem, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 
 MENU	MENU_SinglePlayer = { "Select Difficulty Level" , NULL, NULL , NULL , 0,
-					{ {	200 , 144, 0, 0, 0, "Easy" , 0, 0, NULL , (void*) DIFF_Easy , SetDifficulty , MenuItemDrawName, NULL, 0 } ,
-					  {	200 , 160, 0, 0, 0, "Normal" , 0, 0, NULL , (void*) DIFF_Norm , SetDifficulty , MenuItemDrawName, NULL, 0 } ,
-					  {	200 , 176, 0, 0, 0, "Hard" , 0, 0, NULL , (void*) DIFF_Hard , SetDifficulty , MenuItemDrawName, NULL, 0 } ,
-					  {	200 , 192, 0, 0, 0, "Bronson Mode" , 0, 0, NULL , (void*) DIFF_Vhard , SetDifficulty , MenuItemDrawName, NULL, 0 } ,
-					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL , NULL , NULL , NULL, NULL, 0 } } };
+					{ {	200 , 144, 0, 0, 0, "Easy" , 0, 0, NULL , (void*) DIFF_Easy , SetDifficulty , MenuItemDrawName, { NULL }, 0, 0 } ,
+					  {	200 , 160, 0, 0, 0, "Normal" , 0, 0, NULL , (void*) DIFF_Norm , SetDifficulty , MenuItemDrawName, { NULL }, 0, 0 } ,
+					  {	200 , 176, 0, 0, 0, "Hard" , 0, 0, NULL , (void*) DIFF_Hard , SetDifficulty , MenuItemDrawName, { NULL }, 0, 0 } ,
+					  {	200 , 192, 0, 0, 0, "Bronson Mode" , 0, 0, NULL , (void*) DIFF_Vhard , SetDifficulty , MenuItemDrawName, { NULL }, 0, 0 } ,
+					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL , NULL , NULL , NULL, { NULL }, 0, 0 } } };
 
 
 
 MENU	MENU_Team = {
 	"Select Teams" , InitTeamSelection , NULL , NULL, 0,
 	{
-		{ 200, 112, 0, 0, 0, "Start", 0, 0, NULL, &MENU_NotYet, TeamGoToSynchup , MenuItemDrawName, NULL, 0 } ,
-		{ 200, 128, 0, 0, 0, "Red Team", 0, 0, &TeamList[0], NULL , SelectList , DrawList, NULL, 0 } ,
-		{ 400, 128, 0, 0, 0, "Green Team", 0, 0, &TeamList[1], NULL , SelectList , DrawList, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" ,0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 200, 112, 0, 0, 0, "Start", 0, 0, NULL, &MENU_NotYet, TeamGoToSynchup , MenuItemDrawName, { NULL }, 0, 0 } ,
+		{ 200, 128, 0, 0, 0, "Red Team", 0, 0, &TeamList[0], NULL , SelectList , DrawList, { NULL }, 0, 0 } ,
+		{ 400, 128, 0, 0, 0, "Green Team", 0, 0, &TeamList[1], NULL , SelectList , DrawList, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" ,0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2384,70 +2423,70 @@ MENU	MENU_NEW_Team = {
 	
 	"" , InitTeamSelection , BailMultiplayerFrontEnd , DistributeTeamsToLists, TITLE_TIMER_PanToLeftVDU,
 	{
-		{ 0, 0, 200, 15, 0, LT_MENU_NEW_Team0 /*"select teams"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL , NULL , DrawFlatMenuItem, NULL, 0 } ,
-		{ 0, 15, 200, 30, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL, PlayerConfirm , DrawReadyButton, NULL, 0 } ,
-		{ 5, 30, 50, 40, 0, LT_MENU_NEW_Team1 /*"Red"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[0], &Team1 , SelectTeamList, DrawFlatMenuItem, NULL, 0 } ,
-		{ 53, 30, 98, 40, 0, LT_MENU_NEW_Team2 /*"Green"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[1], &Team2 , SelectTeamList, DrawFlatMenuItem, NULL, 0 } ,
-		{ 101, 30, 146, 40, 0, LT_MENU_NEW_Team3 /*"Blue"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[2], &Team3 , SelectTeamList, DrawFlatMenuItem, NULL, 0 } ,
-		{ 149, 30, 194, 40, 0, LT_MENU_NEW_Team4 /*"Yellow"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[3], &Team4 , SelectTeamList, DrawFlatMenuItem, NULL, 0 } ,
-		{ 5, 45, 50, 126, 0, LT_MENU_NEW_Team5 /*"Red"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[0], NULL , SelectList, DrawFlatMenuList, NULL, 0 } ,
-		{ 53, 45, 98, 126, 0, LT_MENU_NEW_Team6 /*"Green"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[1], NULL , SelectList, DrawFlatMenuList, NULL, 0 } ,
-		{ 101, 45, 146, 126, 0, LT_MENU_NEW_Team7 /*"Blue"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[2], NULL , SelectList, DrawFlatMenuList, NULL, 0 } ,
-		{ 149, 45, 194, 126, 0, LT_MENU_NEW_Team8 /*"Yellow"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[3], NULL , SelectList, DrawFlatMenuList, NULL, 0 } ,
+		{ 0, 0, 200, 15, 0, LT_MENU_NEW_Team0 /*"select teams"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL , NULL , DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 0, 15, 200, 30, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL, PlayerConfirm , DrawReadyButton, { NULL }, 0, 0 } ,
+		{ 5, 30, 50, 40, 0, LT_MENU_NEW_Team1 /*"Red"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[0], &Team1 , SelectTeamList, DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 53, 30, 98, 40, 0, LT_MENU_NEW_Team2 /*"Green"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[1], &Team2 , SelectTeamList, DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 101, 30, 146, 40, 0, LT_MENU_NEW_Team3 /*"Blue"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[2], &Team3 , SelectTeamList, DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 149, 30, 194, 40, 0, LT_MENU_NEW_Team4 /*"Yellow"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[3], &Team4 , SelectTeamList, DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 5, 45, 50, 126, 0, LT_MENU_NEW_Team5 /*"Red"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[0], NULL , SelectList, DrawFlatMenuList, { NULL }, 0, 0 } ,
+		{ 53, 45, 98, 126, 0, LT_MENU_NEW_Team6 /*"Green"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[1], NULL , SelectList, DrawFlatMenuList, { NULL }, 0, 0 } ,
+		{ 101, 45, 146, 126, 0, LT_MENU_NEW_Team7 /*"Blue"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[2], NULL , SelectList, DrawFlatMenuList, { NULL }, 0, 0 } ,
+		{ 149, 45, 194, 126, 0, LT_MENU_NEW_Team8 /*"Yellow"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[3], NULL , SelectList, DrawFlatMenuList, { NULL }, 0, 0 } ,
 		
-		{ 0, 116, 200, 126, 0, LT_MENU_NEW_Team9 /*"waiting for team selection"*/, FONT_Small, TEXTFLAG_Instant | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_Pulse, NULL, NULL , NULL , DrawFlatMenuItem, NULL, 0 } ,
+		{ 0, 116, 200, 126, 0, LT_MENU_NEW_Team9 /*"waiting for team selection"*/, FONT_Small, TEXTFLAG_Instant | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_Pulse, NULL, NULL , NULL , DrawFlatMenuItem, { NULL }, 0, 0 } ,
 		
-		{ 5, 126, 200, 133, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[3], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 133, 200, 140, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[2], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 140, 200, 147, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[1], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 147, 200, 154, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[0], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 155, 25, 162, 0, LT_MENU_NEW_Team10 /*"msg:"*/, FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TitlePlayerMessage, NULL ,SelectFlatMenutext , DrawFlatMenuText, NULL, 0 } ,
+		{ 5, 126, 200, 133, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[3], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 133, 200, 140, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[2], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 140, 200, 147, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[1], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 147, 200, 154, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[0], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 155, 25, 162, 0, LT_MENU_NEW_Team10 /*"msg:"*/, FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TitlePlayerMessage, NULL ,SelectFlatMenutext , DrawFlatMenuText, { NULL }, 0, 0 } ,
 
-		{ -1 , -1, 0, 0, 0, "" ,0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" ,0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
-MENUITEM	NewTeamItem = { 0, 0, 0, 0, 0, "GoingToDoTeamGame", 0, 0,	NULL,	&MENU_NEW_Team,	MenuChange,	NULL, NULL, 0 };
+MENUITEM	NewTeamItem = { 0, 0, 0, 0, 0, "GoingToDoTeamGame", 0, 0,	NULL,	&MENU_NEW_Team,	MenuChange,	NULL, { NULL }, 0, 0 };
 
 MENU	MENU_NEW_WatchTeamSelect = {
 	"" , InitTeamSelection , BailMultiplayerFrontEnd , DistributeTeamsToLists, 0,
 	{
-		{ 0, 0, 200, 15, 0, LT_MENU_NEW_WatchTeamSelect0 /*"select teams"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL , NULL , DrawFlatMenuItem, NULL, 0 } ,
-		{ 0, 15, 200, 30, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL, PlayerConfirm , DrawReadyButton, NULL, 0 } ,
-		{ 5, 30, 50, 40, 0, LT_MENU_NEW_WatchTeamSelect1 /*"Red"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[0], &Team1 , SelectTeamList, DrawFlatMenuItem, NULL, 0 } ,
-		{ 53, 30, 98, 40, 0, LT_MENU_NEW_WatchTeamSelect2 /*"Green"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[1], &Team2 , SelectTeamList, DrawFlatMenuItem, NULL, 0 } ,
-		{ 101, 30, 146, 40, 0, LT_MENU_NEW_WatchTeamSelect3 /*"Blue"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[2], &Team3 , SelectTeamList, DrawFlatMenuItem, NULL, 0 } ,
-		{ 149, 30, 194, 40, 0, LT_MENU_NEW_WatchTeamSelect4 /*"Yellow"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[3], &Team4 , SelectTeamList, DrawFlatMenuItem, NULL, 0 } ,
-		{ 5, 45, 50, 126, 0, LT_MENU_NEW_WatchTeamSelect5 /*"Red"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[0], NULL , SelectList, DrawFlatMenuList, NULL, 0 } ,
-		{ 53, 45, 98, 126, 0, LT_MENU_NEW_WatchTeamSelect6 /*"Green"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[1], NULL , SelectList, DrawFlatMenuList, NULL, 0 } ,
-		{ 101, 45, 146, 126, 0, LT_MENU_NEW_WatchTeamSelect7 /*"Blue"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[2], NULL , SelectList, DrawFlatMenuList, NULL, 0 } ,
-		{ 149, 45, 194, 126, 0, LT_MENU_NEW_WatchTeamSelect8 /*"Yellow"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[3], NULL , SelectList, DrawFlatMenuList, NULL, 0 } ,
+		{ 0, 0, 200, 15, 0, LT_MENU_NEW_WatchTeamSelect0 /*"select teams"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL , NULL , DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 0, 15, 200, 30, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL, PlayerConfirm , DrawReadyButton, { NULL }, 0, 0 } ,
+		{ 5, 30, 50, 40, 0, LT_MENU_NEW_WatchTeamSelect1 /*"Red"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[0], &Team1 , SelectTeamList, DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 53, 30, 98, 40, 0, LT_MENU_NEW_WatchTeamSelect2 /*"Green"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[1], &Team2 , SelectTeamList, DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 101, 30, 146, 40, 0, LT_MENU_NEW_WatchTeamSelect3 /*"Blue"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[2], &Team3 , SelectTeamList, DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 149, 30, 194, 40, 0, LT_MENU_NEW_WatchTeamSelect4 /*"Yellow"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[3], &Team4 , SelectTeamList, DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 5, 45, 50, 126, 0, LT_MENU_NEW_WatchTeamSelect5 /*"Red"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[0], NULL , SelectList, DrawFlatMenuList, { NULL }, 0, 0 } ,
+		{ 53, 45, 98, 126, 0, LT_MENU_NEW_WatchTeamSelect6 /*"Green"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[1], NULL , SelectList, DrawFlatMenuList, { NULL }, 0, 0 } ,
+		{ 101, 45, 146, 126, 0, LT_MENU_NEW_WatchTeamSelect7 /*"Blue"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[2], NULL , SelectList, DrawFlatMenuList, { NULL }, 0, 0 } ,
+		{ 149, 45, 194, 126, 0, LT_MENU_NEW_WatchTeamSelect8 /*"Yellow"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[3], NULL , SelectList, DrawFlatMenuList, { NULL }, 0, 0 } ,
 
-		{ 0, 116, 200, 126, 0, LT_MENU_NEW_WatchTeamSelect9 /*"waiting for team selection"*/, FONT_Small, TEXTFLAG_Instant | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_Pulse, NULL, NULL , NULL , DrawFlatMenuItem, NULL, 0 } ,
+		{ 0, 116, 200, 126, 0, LT_MENU_NEW_WatchTeamSelect9 /*"waiting for team selection"*/, FONT_Small, TEXTFLAG_Instant | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_Pulse, NULL, NULL , NULL , DrawFlatMenuItem, { NULL }, 0, 0 } ,
 		
-		{ 5, 126, 200, 133, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[3], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 133, 200, 140, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[2], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 140, 200, 147, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[1], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 147, 200, 154, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[0], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 155, 25, 162, 0, LT_MENU_NEW_WatchTeamSelect10 /*"msg:"*/, FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TitlePlayerMessage, NULL ,SelectFlatMenutext , DrawFlatMenuText, NULL, 0 } ,
+		{ 5, 126, 200, 133, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[3], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 133, 200, 140, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[2], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 140, 200, 147, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[1], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 147, 200, 154, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[0], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 155, 25, 162, 0, LT_MENU_NEW_WatchTeamSelect10 /*"msg:"*/, FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TitlePlayerMessage, NULL ,SelectFlatMenutext , DrawFlatMenuText, { NULL }, 0, 0 } ,
 
-		{ -1 , -1, 0, 0, 0, "" ,0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" ,0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU  MENU_NEW_ChooseTeamForExistingGame = {
 	"" , InitExistingGameJoin , BailMultiplayerFrontEnd , DistributeTeamsToLists, 0,
 	{
-		{ 0, 0, 200, 15, 0, LT_MENU_NEW_ChooseTeamForExistingGame0 /*"select teams"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL , NULL , DrawFlatMenuItem, NULL, 0 } ,
-		{ 0, 15, 200, 30, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL, PlayerConfirm , DrawReadyButton, NULL, 0 } ,
-		{ 5, 30, 50, 40, 0, LT_MENU_NEW_ChooseTeamForExistingGame1 /*"Red"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[0], &Team1 , SelectTeamList, DrawFlatMenuItem, NULL, 0 } ,
-		{ 53, 30, 98, 40, 0, LT_MENU_NEW_ChooseTeamForExistingGame2 /*"Green"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[1], &Team2 , SelectTeamList, DrawFlatMenuItem, NULL, 0 } ,
-		{ 101, 30, 146, 40, 0, LT_MENU_NEW_ChooseTeamForExistingGame3 /*"Blue"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[2], &Team3 , SelectTeamList, DrawFlatMenuItem, NULL, 0 } ,
-		{ 149, 30, 194, 40, 0, LT_MENU_NEW_ChooseTeamForExistingGame4 /*"Yellow"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[3], &Team4 , SelectTeamList, DrawFlatMenuItem, NULL, 0 } ,
-		{ 5, 45, 50, 126, 0, LT_MENU_NEW_ChooseTeamForExistingGame5 /*"Red"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[0], NULL , SelectList, DrawFlatMenuList, NULL, 0 } ,
-		{ 53, 45, 98, 126, 0, LT_MENU_NEW_ChooseTeamForExistingGame6 /*"Green"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[1], NULL , SelectList, DrawFlatMenuList, NULL, 0 } ,
-		{ 101, 45, 146, 126, 0, LT_MENU_NEW_ChooseTeamForExistingGame7 /*"Blue"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[2], NULL , SelectList, DrawFlatMenuList, NULL, 0 } ,
-		{ 149, 45, 194, 126, 0, LT_MENU_NEW_ChooseTeamForExistingGame8 /*"Yellow"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[3], NULL , SelectList, DrawFlatMenuList, NULL, 0 } ,
+		{ 0, 0, 200, 15, 0, LT_MENU_NEW_ChooseTeamForExistingGame0 /*"select teams"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL , NULL , DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 0, 15, 200, 30, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL, PlayerConfirm , DrawReadyButton, { NULL }, 0, 0 } ,
+		{ 5, 30, 50, 40, 0, LT_MENU_NEW_ChooseTeamForExistingGame1 /*"Red"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[0], &Team1 , SelectTeamList, DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 53, 30, 98, 40, 0, LT_MENU_NEW_ChooseTeamForExistingGame2 /*"Green"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[1], &Team2 , SelectTeamList, DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 101, 30, 146, 40, 0, LT_MENU_NEW_ChooseTeamForExistingGame3 /*"Blue"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[2], &Team3 , SelectTeamList, DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 149, 30, 194, 40, 0, LT_MENU_NEW_ChooseTeamForExistingGame4 /*"Yellow"*/,  FONT_Small,TEXTFLAG_ForceFit | TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_TeamItem, &TeamList[3], &Team4 , SelectTeamList, DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 5, 45, 50, 126, 0, LT_MENU_NEW_ChooseTeamForExistingGame5 /*"Red"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[0], NULL , SelectList, DrawFlatMenuList, { NULL }, 0, 0 } ,
+		{ 53, 45, 98, 126, 0, LT_MENU_NEW_ChooseTeamForExistingGame6 /*"Green"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[1], NULL , SelectList, DrawFlatMenuList, { NULL }, 0, 0 } ,
+		{ 101, 45, 146, 126, 0, LT_MENU_NEW_ChooseTeamForExistingGame7 /*"Blue"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[2], NULL , SelectList, DrawFlatMenuList, { NULL }, 0, 0 } ,
+		{ 149, 45, 194, 126, 0, LT_MENU_NEW_ChooseTeamForExistingGame8 /*"Yellow"*/,  FONT_Small, TEXTFLAG_Unselectable | TEXTFLAG_SuppressHighlight | TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TeamList[3], NULL , SelectList, DrawFlatMenuList, { NULL }, 0, 0 } ,
 #if 0
 		{ 5, 118, 50, 125, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)TeamCurrentScore[0], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
 		{ 53, 118, 98, 125, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)TeamCurrentScore[1], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
@@ -2455,81 +2494,81 @@ MENU  MENU_NEW_ChooseTeamForExistingGame = {
 		{ 149, 118, 194, 125, 0, "", FONT_Small, TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit | TEXTFLAG_CentreY, (void *)TeamCurrentScore[3], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
 #endif
 
-		{ 5, 126, 200, 133, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[3], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 133, 200, 140, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[2], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 140, 200, 147, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[1], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
-		{ 5, 147, 200, 154, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[0], NULL , NULL , DrawFlatMenuName, NULL, 0 } ,
+		{ 5, 126, 200, 133, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[3], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 133, 200, 140, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[2], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 140, 200, 147, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[1], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
+		{ 5, 147, 200, 154, 0, "", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, (void *)TitleMessage[0], NULL , NULL , DrawFlatMenuName, { NULL }, 0, 0 } ,
 
-		{ 5, 155, 25, 162, 0, LT_MENU_NEW_ChooseTeamForExistingGame9 /*"msg:"*/, FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TitlePlayerMessage, NULL ,SelectFlatMenutext , DrawFlatMenuText, NULL, 0 } ,
+		{ 5, 155, 25, 162, 0, LT_MENU_NEW_ChooseTeamForExistingGame9 /*"msg:"*/, FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CentreY | TEXTFLAG_Instant, &TitlePlayerMessage, NULL ,SelectFlatMenutext , DrawFlatMenuText, { NULL }, 0, 0 } ,
 
-		{ -1 , -1, 0, 0, 0, "" ,0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" ,0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 
-MENUITEM	TeamItem = { 0, 0, 0, 0, 0, "GoingToDoTeamGame", 0, 0,	NULL,	&MENU_Team,	MenuChange,		MenuItemDrawName, NULL, 0 };
+MENUITEM	TeamItem = { 0, 0, 0, 0, 0, "GoingToDoTeamGame", 0, 0,	NULL,	&MENU_Team,	MenuChange,		MenuItemDrawName, { NULL }, 0, 0 };
 
 MENU	MENU_HostWaitingToStart = {
 	"Hosting a session" , NULL , BailMultiplayer , NULL, 0,
 	{
-		{ 200, 112, 0, 0, 0, "Start", 0, 0, NULL, &MENU_NotYet, GoToSynchup , MenuItemDrawName, NULL, 0 } ,
-		{ 200, 128, 0, 0, 0, "Num of Players ", 0, 0, &NumOfPlayersSlider, NULL, NULL, DrawSlider, NULL, 0 },
-		{ 200, 128, 0, 0, 0, "", 0, 0, &PlayersList, NULL , NULL , GetPlayersInCurrentSession, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 200, 112, 0, 0, 0, "Start", 0, 0, NULL, &MENU_NotYet, GoToSynchup , MenuItemDrawName, { NULL }, 0, 0 } ,
+		{ 200, 128, 0, 0, 0, "Num of Players ", 0, 0, &NumOfPlayersSlider, NULL, NULL, DrawSlider, { NULL }, 0, 0 },
+		{ 200, 128, 0, 0, 0, "", 0, 0, &PlayersList, NULL , NULL , GetPlayersInCurrentSession, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_JoinWaitingToStart = {
 	"Waiting for Host" , NULL , BailMultiplayer , NULL, 0,
 	{
-		{ 200, 128, 0, 0, 0, "Num of Players ", 0, 0, &NumOfPlayersSlider, NULL, NULL, DrawSlider, NULL, 0 },
-		{ 200, 128, 0, 0, 0, "", 0, 0, &PlayersList, NULL , NULL , GetPlayersInCurrentSession, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL, NULL , NULL, NULL, 0 }
+		{ 200, 128, 0, 0, 0, "Num of Players ", 0, 0, &NumOfPlayersSlider, NULL, NULL, DrawSlider, { NULL }, 0, 0 },
+		{ 200, 128, 0, 0, 0, "", 0, 0, &PlayersList, NULL , NULL , GetPlayersInCurrentSession, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL, NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_Host = {
 	"Hosting a MultiPlayer Game" , InitMultiplayerHost , NULL , NULL, 0,
 	{
-		{ 200, 112, 0, 0, 0, "Start", 0, 0, NULL, &MENU_HostWaitingToStart, StartAHostSession , MenuItemDrawName, NULL, 0 } ,
-		{ 200, 128, 0, 0, 0, "Team Game", 0, 0, &TeamGame, NULL, SelectToggle, DrawToggle, NULL, 0 },
-		{ 200, 144, 0, 0, 0, "Record Demo", 0, 0, &RecordDemo, NULL, SelectToggle, DrawToggle, NULL, 0 },
-		{ 200, 160, 0, 0, 0, "Demo Name  ", 0, 0, &DemoGameName, NULL,  SelectText, DrawTextItem, NULL, 0 } ,
-		{ 200, 176, 0, 0, 0, "Time Limit ", 0, 0, &MyTimeLimit, NULL, SelectSlider, DrawSlider, NULL, 0 },
-		{ 200, 192, 0, 0, 0, "Max Players ", 0, 0, &MaxPlayersSlider, NULL, SelectSlider, DrawSlider, NULL, 0 },
-		{ 200, 224, 0, 0, 0, "Level...", 0, 0, &LevelList, NULL , SelectList , DrawList, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 200, 112, 0, 0, 0, "Start", 0, 0, NULL, &MENU_HostWaitingToStart, StartAHostSession , MenuItemDrawName, { NULL }, 0, 0 } ,
+		{ 200, 128, 0, 0, 0, "Team Game", 0, 0, &TeamGame, NULL, SelectToggle, DrawToggle, { NULL }, 0, 0 },
+		{ 200, 144, 0, 0, 0, "Record Demo", 0, 0, &RecordDemo, NULL, SelectToggle, DrawToggle, { NULL }, 0, 0 },
+		{ 200, 160, 0, 0, 0, "Demo Name  ", 0, 0, &DemoGameName, NULL,  SelectText, DrawTextItem, { NULL }, 0, 0 } ,
+		{ 200, 176, 0, 0, 0, "Time Limit ", 0, 0, &MyTimeLimit, NULL, SelectSlider, DrawSlider, { NULL }, 0, 0 },
+		{ 200, 192, 0, 0, 0, "Max Players ", 0, 0, &MaxPlayersSlider, NULL, SelectSlider, DrawSlider, { NULL }, 0, 0 },
+		{ 200, 224, 0, 0, 0, "Level...", 0, 0, &LevelList, NULL , SelectList , DrawList, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_LevelSelect = {
 	LT_MENU_LevelSelect0 /*"Level Selection"*/ , InitInGameLevelSelect , ExitLevelSelect , NULL, 0,
 	{
-		{ 200, 112, 0, 0, 0, LT_MENU_LevelSelect1 /*"Ability To Change "*/, 0, 0, &IsHost, NULL, NULL, DrawToggle, NULL, 0 },
-		{ 200, 128, 0, 0, 0, LT_MENU_LevelSelect2 /*"Level..."*/, 0, 0, &LevelList, NULL , SelectList , DrawList, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 200, 112, 0, 0, 0, LT_MENU_LevelSelect1 /*"Ability To Change "*/, 0, 0, &IsHost, NULL, NULL, DrawToggle, { NULL }, 0, 0 },
+		{ 200, 128, 0, 0, 0, LT_MENU_LevelSelect2 /*"Level..."*/, 0, 0, &LevelList, NULL , SelectList , DrawList, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 
-MENUITEM	JoinItem = { 0, 0, 0, 0, 0, "GoingToJoinASession", 0, 0,	NULL,	&MENU_JoinWaitingToStart,	MenuChange,		MenuItemDrawName, NULL, 0 };
-MENUITEM	NewJoinItem = { 0, 0, 0, 0, 0, "GoingToJoinASession", 0, 0,	NULL,	&MENU_NEW_JoinWaitingToStart,	MenuChange,		DrawFlatMenuItem, NULL, 0 };
-MENUITEM	WatchTeamSelectionItem = { 0, 0, 0, 0, 0, "GoingToJoinASession", 0, 0,	NULL,	&MENU_NEW_Team,	MenuChange,		DrawFlatMenuItem, NULL, 0 };
+MENUITEM	JoinItem = { 0, 0, 0, 0, 0, "GoingToJoinASession", 0, 0,	NULL,	&MENU_JoinWaitingToStart,	MenuChange,		MenuItemDrawName, { NULL }, 0, 0 };
+MENUITEM	NewJoinItem = { 0, 0, 0, 0, 0, "GoingToJoinASession", 0, 0,	NULL,	&MENU_NEW_JoinWaitingToStart,	MenuChange,		DrawFlatMenuItem, { NULL }, 0, 0 };
+MENUITEM	WatchTeamSelectionItem = { 0, 0, 0, 0, 0, "GoingToJoinASession", 0, 0,	NULL,	&MENU_NEW_Team,	MenuChange,		DrawFlatMenuItem, { NULL }, 0, 0 };
 
 						
 MENU	MENU_ChooseSessionToJoin = {
 	"" , NULL , NULL, NULL, 0,
 	{
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_HostOrJoin = {
 	"MultiPlayer" , NULL , NULL, NULL, 0,
 	{
-		{ 200, 112, 0, 0, 0, "Start a Game", 0, 0,	NULL,	&MENU_Host,	MenuChange,		MenuItemDrawName, NULL, 0 },
-		{ 200, 128, 0, 0, 0, "Join a Network Game", 0, 0,	NULL,	&MENU_ChooseSessionToJoin,	MenuChange,		MenuItemDrawName, NULL, 0 },
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 200, 112, 0, 0, 0, "Start a Game", 0, 0,	NULL,	&MENU_Host,	MenuChange,		MenuItemDrawName, { NULL }, 0, 0 },
+		{ 200, 128, 0, 0, 0, "Join a Network Game", 0, 0,	NULL,	&MENU_ChooseSessionToJoin,	MenuChange,		MenuItemDrawName, { NULL }, 0, 0 },
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2537,8 +2576,8 @@ MENU	MENU_LoadGame;
 MENU	MENU_SaveGame = {
 	LT_MENU_SaveGame0 /*"Save Game"*/, InitLoadSavedGameList, NULL, NULL, 0,
 	{
-		{ 100 , 128, 0, 0, 0, LT_MENU_SaveGame1 /*"Choose From..."*/, 0, 0, &LoadSavedGameList, InGameSaveASinglePlayerGame, SelectList , DrawList, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 100 , 128, 0, 0, 0, LT_MENU_SaveGame1 /*"Choose From..."*/, 0, 0, &LoadSavedGameList, InGameSaveASinglePlayerGame, SelectList , DrawList, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2548,7 +2587,7 @@ MENU	MENU_WeaponPriority =
 {
 	"Weapon Priority", NULL, NULL, NULL, 0,
 	{
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2583,7 +2622,7 @@ MENU	MENU_WeaponKeys =
 		KEYDEF( 352, 304, "Spider Mine", (void *)&Config.select_secondary[ SPIDERMINE ] ),
 
 
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2665,13 +2704,13 @@ MENU	MENU_Keyboard =
 		KDEF( 3, 200, 326, LT_MENU_Keyboard49 /*"Show Statistics"*/, KDshow_stats ),
 		KDEF( 3, 200, 342, LT_MENU_Keyboard50 /*"Show Network Info"*/, KDshow_networkinfo ),
 
-		{ 200, 32, 0, 0, 0, "help3", 0, 0, NULL, NULL, NULL, DrawKeyDefHelp3, NULL, 0 },
-		{ 200, 336, 0, 0, 0, "help1", 0, 0, NULL, NULL, NULL, DrawKeyDefHelp1, NULL, 0 },
-		{ 200, 352, 0, 0, 0, "help2", 0, 0, NULL, NULL, NULL, DrawKeyDefHelp2, NULL, 0 },
-		{ 200, 368, 0, 0, 0, "Page", 0, 0, NULL, NULL, NULL, DrawKeyDefPage, NULL, 0 },
+		{ 200, 32, 0, 0, 0, "help3", 0, 0, NULL, NULL, NULL, DrawKeyDefHelp3, { NULL }, 0, 0 },
+		{ 200, 336, 0, 0, 0, "help1", 0, 0, NULL, NULL, NULL, DrawKeyDefHelp1, { NULL }, 0, 0 },
+		{ 200, 352, 0, 0, 0, "help2", 0, 0, NULL, NULL, NULL, DrawKeyDefHelp2, { NULL }, 0, 0 },
+		{ 200, 368, 0, 0, 0, "Page", 0, 0, NULL, NULL, NULL, DrawKeyDefPage, { NULL }, 0, 0 },
 //		{ 200, 368, 0, 0, 0,  "Weapon selection keys", 0, 0, NULL, &MENU_WeaponKeys, MenuChange, MenuItemDrawName, NULL, 0 },
 
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 #else
@@ -2764,15 +2803,15 @@ MENU	MENU_Controls = {
 		{ 200, 336, 0, 0, 0, "Weapon Priority", 0, 0,		NULL,					&MENU_NotYet,				MenuChange,			MenuItemDrawName, NULL, 0 },
 		{ 200, 352, 0, 0, 0, "Reorder Secondary", 0, 0,	NULL,					&MENU_NotYet,				MenuChange,			MenuItemDrawName, NULL, 0 },
 #else
-		{ 200, 112, 0, 0, 0, LT_MENU_Controls1 /*"Configure controls"*/, 0, 0,	NULL,					&MENU_Keyboard,				MenuChange,			MenuItemDrawName, NULL, 0 },
-		{ 200, 160, 0, 0, 0, LT_MENU_Controls3 /*"Joystick          "*/, 0, 0,	&JoystickInput,			NULL,						SelectToggle,		DrawToggle, NULL, 0 },
-		{ 200, 192, 0, 0, 0, LT_MENU_Controls4 /*"Autoleveling      "*/,  0, 0,			&Autoleveling,			SetAutolevel,				SelectToggle,		DrawToggle, NULL, 0 },
-		{ 200, 224, 0, 0, 0, LT_MENU_Controls5 /*"Invert X          "*/,  0, 0,			&Config.invert_turn,			NULL,				SelectToggle,		DrawToggle, NULL, 0 },
-		{ 200, 240, 0, 0, 0, LT_MENU_Controls6 /*"Invert Y          "*/,  0, 0,			&Config.invert_pitch,			NULL,				SelectToggle,		DrawToggle, NULL, 0 },
-		{ 200, 272, 0, 0, 0, LT_MENU_Controls7 /*"X Sensitivity     "*/, 0, 0,		&SensitivityXSlider,		NULL,						SelectSlider,		DrawSlider, NULL, 0 },
-		{ 200, 288, 0, 0, 0, LT_MENU_Controls8 /*"Y Sensitivity     "*/, 0, 0,		&SensitivityYSlider,		NULL,						SelectSlider,		DrawSlider, NULL, 0 },
+		{ 200, 112, 0, 0, 0, LT_MENU_Controls1 /*"Configure controls"*/, 0, 0,	NULL,					&MENU_Keyboard,				MenuChange,			MenuItemDrawName, { NULL }, 0, 0 },
+		{ 200, 160, 0, 0, 0, LT_MENU_Controls3 /*"Joystick          "*/, 0, 0,	&JoystickInput,			NULL,						SelectToggle,		DrawToggle, { NULL }, 0, 0 },
+		{ 200, 192, 0, 0, 0, LT_MENU_Controls4 /*"Autoleveling      "*/,  0, 0,			&Autoleveling,			SetAutolevel,				SelectToggle,		DrawToggle, { NULL }, 0, 0 },
+		{ 200, 224, 0, 0, 0, LT_MENU_Controls5 /*"Invert X          "*/,  0, 0,			&Config.invert_turn,			NULL,				SelectToggle,		DrawToggle, { NULL }, 0, 0 },
+		{ 200, 240, 0, 0, 0, LT_MENU_Controls6 /*"Invert Y          "*/,  0, 0,			&Config.invert_pitch,			NULL,				SelectToggle,		DrawToggle, { NULL }, 0, 0 },
+		{ 200, 272, 0, 0, 0, LT_MENU_Controls7 /*"X Sensitivity     "*/, 0, 0,		&SensitivityXSlider,		NULL,						SelectSlider,		DrawSlider, { NULL }, 0, 0 },
+		{ 200, 288, 0, 0, 0, LT_MENU_Controls8 /*"Y Sensitivity     "*/, 0, 0,		&SensitivityYSlider,		NULL,						SelectSlider,		DrawSlider, { NULL }, 0, 0 },
 #endif
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}																					
 };
 
@@ -2780,11 +2819,11 @@ MENU	MENU_Controls = {
 MENU	MENU_Detail = {
 	LT_MENU_Detail0 /*"Detail Levels"*/, NULL, ExitDetailLevels, NULL, 0,
 	{
-		{ 200, 180, 0, 0, 0, LT_MENU_Detail4/*"Team Info"*/,     0, 0,  &ShowTeamInfo,     NULL,SelectToggle,DrawToggle,NULL, 0 },
-		{ 200, 196, 0, 0, 0, "MATURE CONTENT      ", 0, 0, &MatureContent, NULL, SelectMatureContentToggle, DrawMatureContentToggle,	NULL, 0 },
-		{ 200, 212, 0, 0, 0, LT_MENU_Detail12/*"Water Detail"*/, 0, 0,	&WaterDetailSlider,NULL,SelectSlider,DrawSlider,NULL, 0 },
-		{ 200, 228, 0, 0, 0, LT_MENU_Detail13/*"gamma"*/,        0, 0,	&GammaSlider,      NULL,SelectSlider,DrawSlider,NULL, 0 },
-		{-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 200, 180, 0, 0, 0, LT_MENU_Detail4/*"Team Info"*/,     0, 0,  &ShowTeamInfo,     NULL,SelectToggle,DrawToggle, { NULL }, 0, 0 },
+		{ 200, 196, 0, 0, 0, "MATURE CONTENT      ", 0, 0, &MatureContent, NULL, SelectMatureContentToggle, DrawMatureContentToggle, { NULL }, 0, 0 },
+		{ 200, 212, 0, 0, 0, LT_MENU_Detail12/*"Water Detail"*/, 0, 0,	&WaterDetailSlider,NULL,SelectSlider,DrawSlider, { NULL }, 0, 0 },
+		{ 200, 228, 0, 0, 0, LT_MENU_Detail13/*"gamma"*/,        0, 0,	&GammaSlider,      NULL,SelectSlider,DrawSlider, { NULL }, 0, 0 },
+		{-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2792,50 +2831,50 @@ MENU	MENU_DebugMode = {
 	"Select Debug Mode" , InitDebugMode , NULL , NULL, 0,
 	{
 		
-		{ 200, 96, 0, 0, 0, "Show Plane RGB", 0, 0, &ShowPlaneRGB, NULL, SelectToggle, DrawToggle, NULL, 0 },
+		{ 200, 96, 0, 0, 0, "Show Plane RGB", 0, 0, &ShowPlaneRGB, NULL, SelectToggle, DrawToggle, { NULL }, 0, 0 },
 		
-		{ 200, 144, 0, 0, 0, "external forces", 0, 0, &ShowEFZones, NULL, SelectToggle, DrawToggle, NULL, 0 },
-		{ 200, 160, 0, 0, 0, "show teleports", 0, 0, &ShowTeleports, NULL, SelectToggle, DrawToggle, NULL, 0 },
-		{ 200, 176, 0, 0, 0, "trigger zones", 0, 0, &ShowTrigZones, NULL, SelectToggle, DrawToggle, NULL, 0 },
-		{ 200, 192, 0, 0, 0, "bounding boxes", 0, 0, &ShowBoundingBoxes, NULL, SelectToggle, DrawToggle, NULL, 0 },
-		{ 200, 208, 0, 0, 0, "collision zones", 0, 0, &ShowColZones, NULL, SelectToggle, DrawToggle, NULL, 0 },
-		{ 200, 224, 0, 0, 0, "Untriggered Enemies", 0, 0, &ShowUntriggeredNMEs, NULL, SelectToggle, DrawToggle, NULL, 0 },
+		{ 200, 144, 0, 0, 0, "external forces", 0, 0, &ShowEFZones, NULL, SelectToggle, DrawToggle, { NULL }, 0, 0 },
+		{ 200, 160, 0, 0, 0, "show teleports", 0, 0, &ShowTeleports, NULL, SelectToggle, DrawToggle, { NULL }, 0, 0 },
+		{ 200, 176, 0, 0, 0, "trigger zones", 0, 0, &ShowTrigZones, NULL, SelectToggle, DrawToggle, { NULL }, 0, 0 },
+		{ 200, 192, 0, 0, 0, "bounding boxes", 0, 0, &ShowBoundingBoxes, NULL, SelectToggle, DrawToggle, { NULL }, 0, 0 },
+		{ 200, 208, 0, 0, 0, "collision zones", 0, 0, &ShowColZones, NULL, SelectToggle, DrawToggle, { NULL }, 0, 0 },
+		{ 200, 224, 0, 0, 0, "Untriggered Enemies", 0, 0, &ShowUntriggeredNMEs, NULL, SelectToggle, DrawToggle, { NULL }, 0, 0 },
 
-		{ 200, 256, 0, 0, 0, "Screen Capture Mode ...on F8 key", 0, 0,		&ScreenSaving,		NULL,	SelectToggle,	DrawToggle, NULL, 0 },
-		{ 200, 272, 0, 0, 0, "Old BSP Cube", 0, 0, &OldNodeCube, NULL, SelectToggle, DrawToggle, NULL, 0 },
-		{ 200, 288, 0, 0, 0, "BSP Node Cube", 0, 0, &NodeCube, NULL, SelectToggle, DrawToggle, NULL, 0 },
-		{ 200, 304, 0, 0, 0, "BSP Nodes tested", 0, 0, &NodeCubeType, NULL, SelectToggle, DrawToggle, NULL, 0 },
+		{ 200, 256, 0, 0, 0, "Screen Capture Mode ...on F8 key", 0, 0,		&ScreenSaving,		NULL,	SelectToggle,	DrawToggle, { NULL }, 0, 0 },
+		{ 200, 272, 0, 0, 0, "Old BSP Cube", 0, 0, &OldNodeCube, NULL, SelectToggle, DrawToggle, { NULL }, 0, 0 },
+		{ 200, 288, 0, 0, 0, "BSP Node Cube", 0, 0, &NodeCube, NULL, SelectToggle, DrawToggle, { NULL }, 0, 0 },
+		{ 200, 304, 0, 0, 0, "BSP Nodes tested", 0, 0, &NodeCubeType, NULL, SelectToggle, DrawToggle, { NULL }, 0, 0 },
 		
-		{ 200, 336, 0, 0, 0, "Show Nodes", 0, 0, &ShowNode, ShowNodeToggle, SelectToggle, DrawToggle, NULL, 0 },
-		{ 200, 352, 0, 0, 0, "Show Startpoints", 0, 0, &ShowStartPoints, ShowStartPointsToggle, SelectToggle, DrawToggle, NULL, 0 },
+		{ 200, 336, 0, 0, 0, "Show Nodes", 0, 0, &ShowNode, ShowNodeToggle, SelectToggle, DrawToggle, { NULL }, 0, 0 },
+		{ 200, 352, 0, 0, 0, "Show Startpoints", 0, 0, &ShowStartPoints, ShowStartPointsToggle, SelectToggle, DrawToggle, { NULL }, 0, 0 },
 
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_SelectBike = {
 	LT_MENU_SelectBike0 /*"Select Bike"*/ , InitBikeList , NULL , NULL,	0,
 	{
-		{ 200, 128, 0, 0, 0, LT_MENU_SelectBike1 /*"Choose From..."*/, 0, 0, &BikeList, ExitBikeSelection , SelectList , DrawList, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 200, 128, 0, 0, 0, LT_MENU_SelectBike1 /*"Choose From..."*/, 0, 0, &BikeList, ExitBikeSelection , SelectList , DrawList, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_SelectBikeComputer = {
 	LT_MENU_SelectBikeComputer0 /*"Select Bike Computer"*/ , InitBikeComputerMenu , NULL , NULL,	0,
 	{
-		{ 200, 128, 0, 0, 0, LT_MENU_SelectBikeComputer1 /*"Choose From..."*/, 0, 0, &BikeComputerList, ExitBikeComputerSelection , SelectList , DrawList, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 200, 128, 0, 0, 0, LT_MENU_SelectBikeComputer1 /*"Choose From..."*/, 0, 0, &BikeComputerList, ExitBikeComputerSelection , SelectList , DrawList, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_NEW_ChangeBikeComputer = {
 	LT_MENU_NEW_ChangeBikeComputer0 /*"Select Bike Computer"*/ , InitBikeComputerMenu , NULL , NULL,	0,
 	{
-		{ 0, 0, 200, 20, 0, LT_MENU_NEW_ChangeBikeComputer1 /*"Choose bike computer..."*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL , NULL , DrawFlatMenuItem, NULL, 0 } ,
-		{ 15 , 30, 100, 150, 0, LT_MENU_NEW_ChangeBikeComputer2 /*"list..."*/ , FONT_Small, TEXTFLAG_SuppressHighlight | TEXTFLAG_AutoSelect | TEXTFLAG_ForceFit | TEXTFLAG_CentreY , &BikeComputerList, ExitBikeComputerSelection , SelectList , DrawFlatMenuList, NULL, 0},
+		{ 0, 0, 200, 20, 0, LT_MENU_NEW_ChangeBikeComputer1 /*"Choose bike computer..."*/, FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY, NULL, NULL , NULL , DrawFlatMenuItem, { NULL }, 0, 0 } ,
+		{ 15 , 30, 100, 150, 0, LT_MENU_NEW_ChangeBikeComputer2 /*"list..."*/ , FONT_Small, TEXTFLAG_SuppressHighlight | TEXTFLAG_AutoSelect | TEXTFLAG_ForceFit | TEXTFLAG_CentreY , &BikeComputerList, ExitBikeComputerSelection , SelectList , DrawFlatMenuList, { NULL }, 0, 0 },
 
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2847,8 +2886,8 @@ MENU	MENU_Restore;
 MENU	MENU_SelectScreenMode = {
 	LT_MENU_SelectScreenMode0 /*"Select Screen Mode"*/ , MakeModeList , MenuSelectMode , NULL, 0,
 	{
-		{ 200, 128, 0, 0, 0, LT_MENU_SelectScreenMode1 /*"Choose From..."*/, 0, 0, &ModeList, NULL , SelectList , DrawList, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 200, 128, 0, 0, 0, LT_MENU_SelectScreenMode1 /*"Choose From..."*/, 0, 0, &ModeList, NULL , SelectList , DrawList, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2856,21 +2895,21 @@ MENU	MENU_SelectScreenMode = {
 MENU	MENU_Visuals = {
 	LT_MENU_Visuals0 /*"Visuals"*/, NULL, NULL, NULL, 0,
 	{
-		{ 200, 128 + ( 0*16 ), 0, 0, 0, LT_MENU_Visuals1		/*"Select Screen Mode"		*/, 0, 0, NULL,									&MENU_SelectScreenMode,		MenuChange,			MenuItemDrawName,		NULL, 0 },
+		{ 200, 128 + ( 0*16 ), 0, 0, 0, LT_MENU_Visuals1		/*"Select Screen Mode"		*/, 0, 0, NULL,									&MENU_SelectScreenMode,		MenuChange,			MenuItemDrawName, { NULL }, 0, 0 },
 		
-		{ 200, 128 + ( 2*16 ), 0, 0, 0, "TEXT SCALE", 0, 0,	&TextScaleSlider,	NULL,	SelectSlider,	DrawSlider, NULL, 0 },
+		{ 200, 128 + ( 2*16 ), 0, 0, 0, "TEXT SCALE", 0, 0,	&TextScaleSlider,	NULL,	SelectSlider,	DrawSlider, { NULL }, 0, 0 },
 
-		{ 200, 128 + ( 3*16 ), 0, 0, 0, "HUD COLOUR ", 0, 0, &HUDColour,	NULL,		SelectColourToggle,	DrawMessagesToggle,	NULL, 0 },
-		{ 200, 128 + ( 4*16 ), 0, 0, 0, "MENU COLOUR ", 0, 0, &InGameMenuColour,	NULL,		SelectColourToggle,	DrawMessagesToggle,	NULL, 0 },
-		{ 200, 128 + ( 5*16 ), 0, 0, 0, LT_MENU_InGame28	/*"normal kill messages"		*/, 0, 0, &KillMessageColour,				NULL,										SelectColourToggle,	DrawMessagesToggle,	NULL, 0 },
-		{ 200, 128 + ( 6*16 ), 0, 0, 0, LT_MENU_InGame29	/*"milestone kill messages"	*/, 0, 0,	&MilestoneMessagesColour,	NULL,										SelectColourToggle,	DrawMessagesToggle,	NULL, 0 },
-		{ 200, 128 + ( 7*16 ), 0, 0, 0, LT_MENU_InGame30	/*"system messages"		*/, 0, 0,	&SystemMessageColour,		NULL,										SelectColourToggle,	DrawMessagesToggle,	NULL, 0 },
-		{ 200, 128 + ( 8*16 ), 0, 0, 0, LT_MENU_InGame31	/*"flag/bounty messages"	*/, 0, 0,	&FlagMessageColour,				NULL,										SelectColourToggle, DrawMessagesToggle,	NULL, 0 },
-		{ 200, 128 + ( 9*16 ), 0, 0, 0, LT_MENU_InGame32	/*"player messages"			*/, 0, 0,	&PlayerMessageColour,			NULL,										SelectColourToggle,	DrawMessagesToggle,	NULL, 0 },
-		{ 200, 128 + ( 10*16 ), 0, 0, 0, LT_MENU_InGame33	/*"pickup messages"			*/, 0, 0,	&PickupMessageColour,			NULL,										SelectColourToggle,	DrawMessagesToggle,	NULL, 0 },
-		{ 200, 128 + ( 11*16 ), 0, 0, 0, LT_MENU_InGame34	/*"taunt messages"			*/, 0, 0,	&TauntMessageColour,			NULL,										SelectColourToggle,	DrawMessagesToggle,	NULL, 0 },
-		{ 200, 128 + ( 12*16 ), 0, 0, 0, LT_MENU_InGame35	/*"your messages"			*/, 0, 0,	&MyMessageColour,				NULL,										SelectColourToggle,	DrawMessagesToggle,	NULL, 0 },
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 200, 128 + ( 3*16 ), 0, 0, 0, "HUD COLOUR ", 0, 0, &HUDColour,	NULL,		SelectColourToggle,	DrawMessagesToggle, { NULL }, 0, 0 },
+		{ 200, 128 + ( 4*16 ), 0, 0, 0, "MENU COLOUR ", 0, 0, &InGameMenuColour,	NULL,		SelectColourToggle,	DrawMessagesToggle, { NULL }, 0, 0 },
+		{ 200, 128 + ( 5*16 ), 0, 0, 0, LT_MENU_InGame28	/*"normal kill messages"		*/, 0, 0, &KillMessageColour,				NULL,										SelectColourToggle,	DrawMessagesToggle, { NULL }, 0, 0 },
+		{ 200, 128 + ( 6*16 ), 0, 0, 0, LT_MENU_InGame29	/*"milestone kill messages"	*/, 0, 0,	&MilestoneMessagesColour,	NULL,										SelectColourToggle,	DrawMessagesToggle, { NULL }, 0, 0 },
+		{ 200, 128 + ( 7*16 ), 0, 0, 0, LT_MENU_InGame30	/*"system messages"		*/, 0, 0,	&SystemMessageColour,		NULL,										SelectColourToggle,	DrawMessagesToggle, { NULL }, 0, 0 },
+		{ 200, 128 + ( 8*16 ), 0, 0, 0, LT_MENU_InGame31	/*"flag/bounty messages"	*/, 0, 0,	&FlagMessageColour,				NULL,										SelectColourToggle, DrawMessagesToggle, { NULL }, 0, 0 },
+		{ 200, 128 + ( 9*16 ), 0, 0, 0, LT_MENU_InGame32	/*"player messages"			*/, 0, 0,	&PlayerMessageColour,			NULL,										SelectColourToggle,	DrawMessagesToggle, { NULL }, 0, 0 },
+		{ 200, 128 + ( 10*16 ), 0, 0, 0, LT_MENU_InGame33	/*"pickup messages"			*/, 0, 0,	&PickupMessageColour,			NULL,										SelectColourToggle,	DrawMessagesToggle, { NULL }, 0, 0 },
+		{ 200, 128 + ( 11*16 ), 0, 0, 0, LT_MENU_InGame34	/*"taunt messages"			*/, 0, 0,	&TauntMessageColour,			NULL,										SelectColourToggle,	DrawMessagesToggle, { NULL }, 0, 0 },
+		{ 200, 128 + ( 12*16 ), 0, 0, 0, LT_MENU_InGame35	/*"your messages"			*/, 0, 0,	&MyMessageColour,				NULL,										SelectColourToggle,	DrawMessagesToggle, { NULL }, 0, 0 },
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2880,37 +2919,37 @@ extern bool ShowInfo;
 MENU	MENU_Options = {
 	LT_MENU_Options0/*"Options"*/, NULL, (MenuFunc) SetGamePrefs, NULL, 0,
 	{
-		{ 200, 128, 0, 0, 0, LT_MENU_Options1	/*"Visuals"*/,				0, 0, NULL,						&MENU_Visuals,			MenuChange,		MenuItemDrawName,	NULL, 0 },
-		{ 200, 144, 0, 0, 0, LT_MENU_Options2	/*"Sound FX and Music"*/,	0, 0, NULL,						&MENU_NEW_InGameSound,	MenuChange,		MenuItemDrawName,	NULL, 0 },
-		{ 200, 160, 0, 0, 0, LT_MENU_Options3	/*"Detail Levels"*/,		0, 0, NULL,						&MENU_Detail,			MenuChange,		MenuItemDrawName,	NULL, 0 },
-		{ 200, 176, 0, 0, 0, LT_MENU_Options4	/*"Show Frame Rate "*/,		0, 0, &ShowFrameRate,	NULL,					SelectToggle,	DrawToggle,			NULL, 0 },
-		{ 200, 192, 0, 0, 0, LT_MENU_Options8	/*"Show Extra Info "*/,		0, 0, &ShowInfo,		NULL,					SelectToggle,	DrawToggle,			NULL, 0 },
-		{ 200, 208, 0, 0, 0, LT_MENU_Options9	/*"Show Weapon Kills"*/,	0, 0, &ShowWeaponKills,			NULL,					SelectToggle,	DrawToggle,			NULL, 0 },
-		{ 200, 224, 0, 0, 0, LT_MENU_Options13	/*"Show Players on HUD"*/,	0, 0, &ShowPlayersOnHUD,		NULL,					SelectToggle,	DrawToggle,			NULL, 0 },
-		{ 200, 240, 0, 0, 0, "HUD Show Kills Only",	0, 0, &ShowPlayersOnHUDbyKills,NULL,SelectToggle,DrawToggle,NULL, 0 },
-		{ 200, 256, 0, 0, 0, "HUD Show Inventory",	0, 0, &ShowWeaponsPossessedOnHUD,NULL,SelectToggle,DrawToggle,NULL, 0 },
-		{ 200, 272, 0, 0, 0, "HUD Show Clock",	0, 0, &ShowClockOnHUD,NULL,SelectToggle,DrawToggle,NULL, 0 },
-		{ 200, 288, 0, 0, 0, "HUD Show KPM",	0, 0, &ShowKPMOnHUD,NULL,SelectToggle,DrawToggle,NULL, 0 },
-		{ 200, 304, 0, 0, 0, "HUD Show Speed",	0, 0, &ShowSpeedOnHUD,NULL,SelectToggle,DrawToggle,NULL, 0 },
-        { 200, 320, 0, 0, 0, "Show Health Above Bikes", 0, 0, &ShowPlayerHealthAboveBikes,NULL,SelectToggle,DrawToggle,NULL, 0 },
-        { 200, 336, 0, 0, 0, "Show Health By Scores", 0, 0, &ShowPlayerHealthByScores,NULL,SelectToggle,DrawToggle,NULL, 0 },
-        { 200, 352, 0, 0, 0, "Scale Font Above Bikes", 0, 0, &ScaleFontPlayerHealthAboveBikes,NULL,SelectToggle,DrawToggle,NULL, 0 },
-		{	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 200, 128, 0, 0, 0, LT_MENU_Options1	/*"Visuals"*/,				0, 0, NULL,						&MENU_Visuals,			MenuChange,		MenuItemDrawName, { NULL }, 0, 0 },
+		{ 200, 144, 0, 0, 0, LT_MENU_Options2	/*"Sound FX and Music"*/,	0, 0, NULL,						&MENU_NEW_InGameSound,	MenuChange,		MenuItemDrawName, { NULL }, 0, 0 },
+		{ 200, 160, 0, 0, 0, LT_MENU_Options3	/*"Detail Levels"*/,		0, 0, NULL,						&MENU_Detail,			MenuChange,		MenuItemDrawName, { NULL }, 0, 0 },
+		{ 200, 176, 0, 0, 0, LT_MENU_Options4	/*"Show Frame Rate "*/,		0, 0, &ShowFrameRate,	NULL,					SelectToggle,	DrawToggle, { NULL }, 0, 0 },
+		{ 200, 192, 0, 0, 0, LT_MENU_Options8	/*"Show Extra Info "*/,		0, 0, &ShowInfo,		NULL,					SelectToggle,	DrawToggle, { NULL }, 0, 0 },
+		{ 200, 208, 0, 0, 0, LT_MENU_Options9	/*"Show Weapon Kills"*/,	0, 0, &ShowWeaponKills,			NULL,					SelectToggle,	DrawToggle, { NULL }, 0, 0 },
+		{ 200, 224, 0, 0, 0, LT_MENU_Options13	/*"Show Players on HUD"*/,	0, 0, &ShowPlayersOnHUD,		NULL,					SelectToggle,	DrawToggle, { NULL }, 0, 0 },
+		{ 200, 240, 0, 0, 0, "HUD Show Kills Only",	0, 0, &ShowPlayersOnHUDbyKills,NULL,SelectToggle,DrawToggle, { NULL }, 0, 0 },
+		{ 200, 256, 0, 0, 0, "HUD Show Inventory",	0, 0, &ShowWeaponsPossessedOnHUD,NULL,SelectToggle,DrawToggle, { NULL }, 0, 0 },
+		{ 200, 272, 0, 0, 0, "HUD Show Clock",	0, 0, &ShowClockOnHUD,NULL,SelectToggle,DrawToggle, { NULL }, 0, 0 },
+		{ 200, 288, 0, 0, 0, "HUD Show KPM",	0, 0, &ShowKPMOnHUD,NULL,SelectToggle,DrawToggle, { NULL }, 0, 0 },
+		{ 200, 304, 0, 0, 0, "HUD Show Speed",	0, 0, &ShowSpeedOnHUD,NULL,SelectToggle,DrawToggle, { NULL }, 0, 0 },
+        { 200, 320, 0, 0, 0, "Show Health Above Bikes", 0, 0, &ShowPlayerHealthAboveBikes,NULL,SelectToggle,DrawToggle, { NULL }, 0, 0 },
+        { 200, 336, 0, 0, 0, "Show Health By Scores", 0, 0, &ShowPlayerHealthByScores,NULL,SelectToggle,DrawToggle, { NULL }, 0, 0 },
+        { 200, 352, 0, 0, 0, "Scale Font Above Bikes", 0, 0, &ScaleFontPlayerHealthAboveBikes,NULL,SelectToggle,DrawToggle, { NULL }, 0, 0 },
+		{	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 MENU	MENU_DemoPlaying = {
 	LT_MENU_DemoPlaying0 /*"Demo Playing"*/ , NULL, NULL, NULL, 0,
 	{
-		{ 200 , 128           , 0, 0, 0, LT_MENU_DemoPlaying1 /*"Pause Demo "*/, 0, 0,	&PauseDemo,	NULL, PauseDemoToggle,	DrawToggle, NULL, 0 },
-		{ 200 , 128 + ( 2*16 ), 0, 0, 0, LT_MENU_DemoPlaying7 /*"Playback Speed"*/, 0, 0,	&DemoSpeed,		NULL,	SelectSlider,	DrawSlider, NULL, 0 },
-		{ 200 , 128 + ( 4*16 ), 0, 0, 0, LT_MENU_DemoPlaying8 /*"Watch Player"*/, 0, 0,		&DemoEyesSelect,		NULL,	SelectSlider,	DrawSlider, NULL, 0 },
-		{ 200 , 128 + ( 5*16 ), 0, 0, 0, LT_MENU_DemoPlaying9 /*"Options"*/ , 0, 0, NULL, &MENU_Options , MenuChange , MenuItemDrawName, NULL, 0 } ,
+		{ 200 , 128           , 0, 0, 0, LT_MENU_DemoPlaying1 /*"Pause Demo "*/, 0, 0,	&PauseDemo,	NULL, PauseDemoToggle,	DrawToggle, { NULL }, 0, 0 },
+		{ 200 , 128 + ( 2*16 ), 0, 0, 0, LT_MENU_DemoPlaying7 /*"Playback Speed"*/, 0, 0,	&DemoSpeed,		NULL,	SelectSlider,	DrawSlider, { NULL }, 0, 0 },
+		{ 200 , 128 + ( 4*16 ), 0, 0, 0, LT_MENU_DemoPlaying8 /*"Watch Player"*/, 0, 0,		&DemoEyesSelect,		NULL,	SelectSlider,	DrawSlider, { NULL }, 0, 0 },
+		{ 200 , 128 + ( 5*16 ), 0, 0, 0, LT_MENU_DemoPlaying9 /*"Options"*/ , 0, 0, NULL, &MENU_Options , MenuChange , MenuItemDrawName, { NULL }, 0, 0 } ,
 #ifdef DEBUG_ON
-		{ 200 , 128 + ( 6*16 ), 0, 0, 0, LT_MENU_DemoPlaying10 /*"Debugging"*/, 0, 0,	&DebugInfo,	DebugModeChanged, SelectToggle,	DrawToggle, NULL, 0 },
+		{ 200 , 128 + ( 6*16 ), 0, 0, 0, LT_MENU_DemoPlaying10 /*"Debugging"*/, 0, 0,	&DebugInfo,	DebugModeChanged, SelectToggle,	DrawToggle, { NULL }, 0, 0 },
 #endif
-		{ 200 , 128 + ( 7*16 ), 0, 0, 0, LT_MENU_DemoPlaying11 /*"Quit to Title Screen"*/ , 0, 0, NULL, NULL, SelectQuitCurrentGame , MenuItemDrawName, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 200 , 128 + ( 7*16 ), 0, 0, 0, LT_MENU_DemoPlaying11 /*"Quit to Title Screen"*/ , 0, 0, NULL, NULL, SelectQuitCurrentGame , MenuItemDrawName, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -2943,19 +2982,19 @@ MENU	MENU_DemoCleaning = {
 MENU	MENU_SetUpBiker = {
 	LT_MENU_SetUpBiker0 /*"Set Up Biker"*/ , InitBikerMenu, ExitBikerMenu, NULL, 0,
 	{
-		{ 200, 128, 0, 0, 0, LT_MENU_SetUpBiker1 /*"Create New Biker  "*/, 0, 0, &PilotNameInGame, NULL,  SelectText, DrawTextItem, NULL, 0 } ,
-		{ 200, 144, 0, 0, 0, LT_MENU_SetUpBiker2 /*"Bike Controls"*/, 0, 0, NULL, &MENU_Controls, MenuChange, MenuItemDrawName, NULL, 0 },
-		{ 200, 160, 0, 0, 0, LT_MENU_SetUpBiker3 /*"Select Bike"*/, 0, 0, NULL, &MENU_SelectBike, MenuChange, MenuItemDrawName, NULL, 0 },
-		{ 200, 176, 0, 0, 0, LT_MENU_SetUpBiker4 /*"Select Bike Computer"*/, 0, 0, NULL, &MENU_SelectBikeComputer, MenuChange, MenuItemDrawName, NULL, 0 },
-		{ 200, 192, 0, 0, 0, LT_MENU_SetUpBiker5 /*"Choose From..."*/, 0, 0, &PilotList, SelectPilot , SelectList , DrawList, NULL, 0 } ,
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ 200, 128, 0, 0, 0, LT_MENU_SetUpBiker1 /*"Create New Biker  "*/, 0, 0, &PilotNameInGame, NULL,  SelectText, DrawTextItem, { NULL }, 0, 0 } ,
+		{ 200, 144, 0, 0, 0, LT_MENU_SetUpBiker2 /*"Bike Controls"*/, 0, 0, NULL, &MENU_Controls, MenuChange, MenuItemDrawName, { NULL }, 0, 0 },
+		{ 200, 160, 0, 0, 0, LT_MENU_SetUpBiker3 /*"Select Bike"*/, 0, 0, NULL, &MENU_SelectBike, MenuChange, MenuItemDrawName, { NULL }, 0, 0 },
+		{ 200, 176, 0, 0, 0, LT_MENU_SetUpBiker4 /*"Select Bike Computer"*/, 0, 0, NULL, &MENU_SelectBikeComputer, MenuChange, MenuItemDrawName, { NULL }, 0, 0 },
+		{ 200, 192, 0, 0, 0, LT_MENU_SetUpBiker5 /*"Choose From..."*/, 0, 0, &PilotList, SelectPilot , SelectList , DrawList, { NULL }, 0, 0 } ,
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
 
 MENU	MENU_Save = { LT_MENU_Save0 /*"Save Menu"*/ , NULL , NULL , NULL, 0,
-					{ {	200 , 176, 0, 0, 0, LT_MENU_Save1 /*"Save Pickups"*/ , 0, 0, NULL, NULL , SavePickups , MenuItemDrawName, NULL, 0 } ,
-					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 } } };
+					{ {	200 , 176, 0, 0, 0, LT_MENU_Save1 /*"Save Pickups"*/ , 0, 0, NULL, NULL , SavePickups , MenuItemDrawName, { NULL }, 0, 0 } ,
+					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 } } };
 
 MENU	MENU_Start = { "Forsaken" , InitStartMenu , NULL , NULL, 0,
 
@@ -2971,9 +3010,9 @@ MENU	MENU_Start = { "Forsaken" , InitStartMenu , NULL , NULL, 0,
 #endif
 					  OLDMENUITEM( 200 , 240, "Options", NULL, &MENU_Options , MenuChange , MenuItemDrawName ),
 					  OLDMENUITEM( 200 , 256, "Quit", NULL, NULL, SelectQuit , MenuItemDrawName ),
-					{ 200 , 272, 0, 0, 0, "New Menu System" , 0, 0, NULL, &MENU_NEW_Start, MenuChange , MenuItemDrawName, NULL, 0, 0 } ,
+					{ 200 , 272, 0, 0, 0, "New Menu System" , 0, 0, NULL, &MENU_NEW_Start, MenuChange , MenuItemDrawName, { NULL }, 0, 0 } ,
 
-					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 } } };
+					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 } } };
 
 MENU	MENU_Host_Options = { "HOST OPTIONS FOR THIS GAME" , InitHostMenu , NULL , NULL,	0,
 			{
@@ -2983,13 +3022,13 @@ MENU	MENU_Host_Options = { "HOST OPTIONS FOR THIS GAME" , InitHostMenu , NULL , 
 					OLDMENUITEM( 200, 176, LT_MENU_InGame6		/*"Level Select"				*/,	NULL,								&MENU_LevelSelect,			MenuChange,	MenuItemDrawName),
 					OLDMENUITEM( 200, 192, LT_MENU_RemovePlayer	/*"remove player"				*/,	&HostPlayersList,				HostListPlayerSelected,		SelectList,		DrawList ),  
 
-			{	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 } } 
+			{	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 } } 
 };
 
 MENU	MENU_Watch_Options = { LT_MENU_InGame24 /*"Watch Options"*/ , InitWatchList , NULL , NULL,	0,
 			{
 				OLDMENUITEM( 200, 112, LT_MENU_InGame24	/*"Watch Player"*/,	&HostPlayersList, WatchPlayerSelected, SelectList, DrawList ),  
-			{	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 } } 
+			{	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 } } 
 };
 
 MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGameMenu , NULL,	0,
@@ -3013,7 +3052,7 @@ MENU	MENU_InGame = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , ExitInGam
 					  OLDMENUITEM( 200, 320, LT_MENU_InGame15 /*"Debug Menu"				*/,	NULL,						&MENU_DebugMode,		MenuChange,				MenuItemDrawName),
 					
 					  
-					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 } } 
+					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 } } 
 };
 
 
@@ -3034,14 +3073,14 @@ MENU	MENU_InGameSingle = { LT_MENU_InGame0 /*"Forsaken"*/ , InitInGameMenu , Exi
 					  OLDMENUITEM( 200, 304, LT_MENU_InGame14 /*"Save Menu"					*/,	NULL,						&MENU_Save,				MenuChange,				MenuItemDrawName),
 					  OLDMENUITEM( 200, 320, LT_MENU_InGame15 /*"Debug Menu"				*/,	NULL,						&MENU_DebugMode,		MenuChange,				MenuItemDrawName),
 					  					  
-					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 } } 
+					  {	-1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 } } 
 };
 
 MENU	MENU_ForceAbort = {
 	"Sorry Directplay has forced you to quit due to 1 of its bugs" , NULL , NULL , NULL, 0,
 	{
 		 OLDMENUITEM(200, 112, "Restart",	NULL,	&MENU_Start,	MenuChange,		MenuItemDrawName),
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -3050,10 +3089,10 @@ MENU	MENU_ForceAbort = {
 MENU	MENU_GotoRoom = {
 	"Go to Specific Room" , InitDebugMenu, NULL, NULL, 0,
 	{
-		{ 200, 128, 0, 0, 0, "Enter Room Name  ", 0, 0, &RoomName, NULL,  SelectText, DrawTextItem, NULL, 0 } ,
-		{ 200, 144, 0, 0, 0, "Choose Room From...", 0, 0, &RoomList, ChooseRoom , SelectList , DrawList, NULL, 0 } ,
+		{ 200, 128, 0, 0, 0, "Enter Room Name  ", 0, 0, &RoomName, NULL,  SelectText, DrawTextItem, { NULL }, 0, 0 } ,
+		{ 200, 144, 0, 0, 0, "Choose Room From...", 0, 0, &RoomList, ChooseRoom , SelectList , DrawList, { NULL }, 0, 0 } ,
 
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -3078,9 +3117,9 @@ MENU	MENU_DebugHelp =
 		HELPKEY( 200, 320, "C+F1",	"show teleports" ),
 		HELPKEY( 200, 336, "S+F2",	"show trigger zones" ),
 
-		{ 200, 352, 0, 0, 0, "Return to game", 0, 0, NULL, NULL, MenuItemBack, MenuItemDrawName, NULL, 0 },
+		{ 200, 352, 0, 0, 0, "Return to game", 0, 0, NULL, NULL, MenuItemBack, MenuItemDrawName, { NULL }, 0, 0 },
 
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -3098,9 +3137,9 @@ MENU	MENU_Help =
 		HELPKEY( 200, 224, "F7", LT_MENU_Help8	/*"Toggle missile camera"*/ ),
 		HELPKEY( 200, 240, "F8", LT_MENU_Help9	/*"Toggle player names" */),
 
-		{ 200, 272, 0, 0, 0, LT_MENU_Help10/*"Return to game"*/, 0, 0, NULL, NULL, MenuItemBack, MenuItemDrawName, NULL, 0 },
+		{ 200, 272, 0, 0, 0, LT_MENU_Help10/*"Return to game"*/, 0, 0, NULL, NULL, MenuItemBack, MenuItemDrawName, { NULL }, 0, 0 },
 
-		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, NULL, 0 }
+		{ -1 , -1, 0, 0, 0, "" , 0, 0, NULL, NULL , NULL , NULL, { NULL }, 0, 0 }
 	}
 };
 
@@ -3825,9 +3864,8 @@ void SetInitialTitleParams()
 
 	RoomDarkness = 1.0F;
 
-	CurrentTextures[0] = 1;
-	for (i = 1; i < 6; i++)
-    	CurrentTextures[i] = 0;
+	// initial disc labels = the frames of the start menu items
+	SetTextures( &MENU_NEW_Start );
 
 	/***********************
 	new slider stuff
@@ -3971,12 +4009,9 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
 	VECTOR tempv1, tempv2, tempv3;
 	VECTOR start, end, IntPoint;
 	float point1dist, point2dist, distance2plane;
-	int intersection_points;
-	VECTOR point[MAXLINES];
    	int i;
 	float thickness = 3.0F;
 	int font;
-	int edgebits;
 	int scanlinenum;
 	bool startset, endset;
 	MXALOADHEADER	* mxaheader;
@@ -4002,7 +4037,6 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
 				poly_ptr = mxaheader->Group[Group].poly_ptr[ExecBuf];
 				vertex_ptr = mxaheader->Group[Group].originalVerts[ExecBuf];
 
-				intersection_points = 0;
 				scanlinenum = 0;
 
 
@@ -4024,18 +4058,18 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
 					ApplyMatrix( &Mat_R, &tempv2, &tempv2 );
 					ApplyMatrix( &Mat_R, &tempv3, &tempv3 );
 					/*
-					tempv1.x *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv1.y *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv1.z *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv2.x *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv2.y *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv2.z *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv3.x *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv3.y *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv3.z *= SelectedBikeScale * scaleout; //* BikeSwapScale;
+					tempv1.x *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv1.y *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv1.z *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv2.x *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv2.y *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv2.z *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv3.x *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv3.y *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv3.z *= SelectedBikeScale * scaleout; // * BikeSwapScale;
 					*/
-					tempv1.x *= HoloModelScale * scaleout; //* BikeSwapScale;
-					tempv1.y *= HoloModelScale * scaleout; //* BikeSwapScale;
+					tempv1.x *= HoloModelScale * scaleout; // * BikeSwapScale;
+					tempv1.y *= HoloModelScale * scaleout; // * BikeSwapScale;
 					tempv1.z *= HoloModelScale * scaleout; //* BikeSwapScale;
 					tempv2.x *= HoloModelScale * scaleout; //* BikeSwapScale;
 					tempv2.y *= HoloModelScale * scaleout; //* BikeSwapScale;
@@ -4058,7 +4092,6 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
 							end.x = tempv2.x;
 							end.y = tempv2.y;
 							end.z = tempv2.z;
-							edgebits = 1;
 							break;
 						case 1:
 							start.x = tempv2.x;
@@ -4067,7 +4100,6 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
 							end.x = tempv3.x;
 							end.y = tempv3.y;
 							end.z = tempv3.z;
-							edgebits = 4;
 							break;
 						case 2:
 							start.x = tempv3.x;
@@ -4076,7 +4108,6 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
 							end.x = tempv1.x;
 							end.y = tempv1.y;
 							end.z = tempv1.z;
-							edgebits = 2;
 							break;
 						}
 
@@ -4091,7 +4122,6 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
 							IntPoint.y = start.y + ( distance2plane * (end.y - start.y ) );
 							IntPoint.z = start.z + ( distance2plane * (end.z - start.z ) );
 
-							point[intersection_points++] = IntPoint;
 
 							if (!startset)
 							{	scanline[scanlinenum].start = IntPoint;
@@ -4178,7 +4208,6 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
 				poly_ptr = mxheader->Group[Group].poly_ptr[ExecBuf];
 				vertex_ptr = mxheader->Group[Group].originalVerts[ExecBuf];
 
-				intersection_points = 0;
 				scanlinenum = 0;
 
 
@@ -4201,18 +4230,18 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
 					ApplyMatrix( &Mat_R, &tempv3, &tempv3 );
 
 					/*
-					tempv1.x *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv1.y *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv1.z *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv2.x *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv2.y *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv2.z *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv3.x *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv3.y *= SelectedBikeScale * scaleout; //* BikeSwapScale;
-					tempv3.z *= SelectedBikeScale * scaleout; //* BikeSwapScale;
+					tempv1.x *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv1.y *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv1.z *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv2.x *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv2.y *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv2.z *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv3.x *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv3.y *= SelectedBikeScale * scaleout; // * BikeSwapScale;
+					tempv3.z *= SelectedBikeScale * scaleout; // * BikeSwapScale;
 					*/
 
-					tempv1.x *= HoloModelScale * scaleout; //* BikeSwapScale;
+					tempv1.x *= HoloModelScale * scaleout; // * BikeSwapScale;
 					tempv1.y *= HoloModelScale * scaleout; //* BikeSwapScale;
 					tempv1.z *= HoloModelScale * scaleout; //* BikeSwapScale;
 					tempv2.x *= HoloModelScale * scaleout; //* BikeSwapScale;
@@ -4236,7 +4265,6 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
 							end.x = tempv2.x;
 							end.y = tempv2.y;
 							end.z = tempv2.z;
-							edgebits = 1;
 							break;
 						case 1:
 							start.x = tempv2.x;
@@ -4245,7 +4273,6 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
 							end.x = tempv3.x;
 							end.y = tempv3.y;
 							end.z = tempv3.z;
-							edgebits = 4;
 							break;
 						case 2:
 							start.x = tempv3.x;
@@ -4254,7 +4281,6 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
 							end.x = tempv1.x;
 							end.y = tempv1.y;
 							end.z = tempv1.z;
-							edgebits = 2;
 							break;
 						}
 
@@ -4269,7 +4295,6 @@ bool SetUpLines (u_int16_t Model, PLANE plane, VECTOR *rot)
 							IntPoint.y = start.y + ( distance2plane * (end.y - start.y ) );
 							IntPoint.z = start.z + ( distance2plane * (end.z - start.z ) );
 
-							point[intersection_points++] = IntPoint;
 
 							if (!startset)
 							{	scanline[scanlinenum].start = IntPoint;
@@ -4938,7 +4963,6 @@ bool DisplayTitle(void)
 {
 #if 1 // bjd - CHECK IMPORTANT
 	u_int16_t i;
-	u_int16_t	group;
 	MENUITEM *Item;
 	LIST *l;
 
@@ -5025,6 +5049,27 @@ bool DisplayTitle(void)
 			
 			if(IpOnCLI)
 				SelectConnectionToJoin( NULL );
+			break;
+
+		case QUICKSTART_Eternity:
+			InitStartMenu( NULL );
+			CameraStatus = CAMERA_AtLeftVDU;
+			StackMode = DISC_MODE_NONE;
+			StackStatus = DISC_NOTHING;
+
+			QuickStart = QUICKSTART_None;	// only once: back in the titles after the game
+			if ( EternitySetupGame() )
+			{
+				// straight into the level, no VDU text to wait for
+				LoadLevelText( NULL );
+				StartASinglePlayerGame( NULL );
+			}
+			else
+			{
+				MenuRestart( &MENU_Start );
+				StackMode = DISC_MODE_NONE;
+				StackStatus = DISC_NOTHING;
+			}
 			break;
 
 		case QUICKSTART_Notify:
@@ -5304,7 +5349,7 @@ void	MenuItemDrawPageName( MENUITEM * Item )
 	int	y;;
 	int page;
 
-	page = (int) Item->Value;
+	page = (int)(intptr_t) Item->Value;
 	if ( Item->StrPnt && page == CurrentPage )
 	{
 		x = (int) ( ( Item->x >> 1 ) * ModeScaleX );
@@ -5343,7 +5388,6 @@ void DrawKeyDefPage( MENUITEM * Item )
 void DrawKeyDefHelp1( MENUITEM * Item )
 {
 	static char help[ 80 ];
-	int	x;
 	int	y;
 	static int col = 0;
 	char *keyname;
@@ -5379,7 +5423,6 @@ void DrawKeyDefHelp1( MENUITEM * Item )
 	{
 		sprintf( help, LT_SelectControl/*"[up/down]=select control"*/ );
 	}
-	x = (int) ( ( Item->x >> 1 ) * ModeScaleX );
 	y = (int) ( ( Item->y >> 1 ) * ModeScaleY );
 	CenterPrint4x5Text( help, y, col );
 }
@@ -5389,7 +5432,6 @@ void DrawKeyDefHelp1( MENUITEM * Item )
 void DrawKeyDefHelp2( MENUITEM * Item )
 {
 	static char help[ 80 ];
-	int	x;
 	int	y;
 	static int col = 0;
 	char *keyname;
@@ -5414,7 +5456,6 @@ void DrawKeyDefHelp2( MENUITEM * Item )
 	{
 		help[ 0 ] = 0;
 	}
-	x = (int) ( ( Item->x >> 1 ) * ModeScaleX );
 	y = (int) ( ( Item->y >> 1 ) * ModeScaleY );
 	CenterPrint4x5Text( help, y, col );
 }
@@ -5430,7 +5471,6 @@ void DrawKeyDefHelp2( MENUITEM * Item )
 void DrawKeyDefHelp3( MENUITEM * Item )
 {
 	static char help[ HELP_MAX * 2 ];
-	int	x;
 	int	y;
 	static int col = 0;
 	char *keyname;
@@ -5517,7 +5557,6 @@ void DrawKeyDefHelp3( MENUITEM * Item )
 	}
 	if ( help[ 0 ] )
 	{
-		x = (int) ( ( Item->x >> 1 ) * ModeScaleX );
 		y = (int) ( ( Item->y >> 1 ) * ModeScaleY );
 		CenterPrint4x5Text( help, y, col );
 	}
@@ -5545,11 +5584,9 @@ void DrawNameVar( MENUITEM * Item )
 
 void DrawCenteredNameVar( MENUITEM * Item )
 {
-	int	x;
 	int	y;
 	char *var;
 
-	x = (int) ( ( Item->x >> 1 ) * ModeScaleX );
 	y = (int) ( ( Item->y >> 1 ) * ModeScaleY );
 
 	var = (char *)(Item->Variable);
@@ -5799,6 +5836,7 @@ void MenuBackSpecific( MENU *Menu, bool UseExitFuncs )
 ===================================================================*/
 void MenuItemBack( MENUITEM *item )
 {
+	(void) item;
 	MenuBack();
 }
 
@@ -5810,6 +5848,7 @@ void MenuItemBack( MENUITEM *item )
 ===================================================================*/
 void	SetDifficulty( MENUITEM * Item )
 {
+	(void) Item;
 }
 
 
@@ -6061,15 +6100,11 @@ void CursorRight()
 
 void CursorHome()
 {
-	int x;
-	int y;
 	MENUITEM *next;
 	MENUITEM *item;
 
 	
 	
-	x = CurrentMenuItem->x;
-	y = CurrentMenuItem->y;
 	next = NULL;
 	for ( item = CurrentMenu->Item; item->x >= 0; item++ )
 	{
@@ -6091,15 +6126,11 @@ void CursorHome()
 
 void CursorEnd()
 {
-	int x;
-	int y;
 	MENUITEM *next;
 	MENUITEM *item;
 
 	
 
-	x = CurrentMenuItem->x;
-	y = CurrentMenuItem->y;
 	next = NULL;
 	for ( item = CurrentMenu->Item; item->x >= 0; item++ )
 	{
@@ -6175,6 +6206,7 @@ void CursorSearch( char *keyword )
 }
 
 
+#if 0 // unused (only caller is commented out)
 static VirtualKeycode *KeyDefined( USERCONFIG *cfg, VirtualKeycode key )
 {
 	USERKEY *keydef;
@@ -6191,6 +6223,7 @@ static VirtualKeycode *KeyDefined( USERCONFIG *cfg, VirtualKeycode key )
 
 	return NULL;
 }
+#endif
 
 
 static void
@@ -6364,7 +6397,7 @@ void SetKeyDefPage( int page )
 	{
 		if ( item->FuncDraw == DrawKeyDef )
 		{
-			item->FuncSelect = ( (int) item->Value == CurrentPage ) ? SelectKeyDef : NULL;
+			item->FuncSelect = ( (int)(intptr_t) item->Value == CurrentPage ) ? SelectKeyDef : NULL;
 		}
 	}
 	CurrentMenuItem = CurrentMenu->Item;
@@ -6376,6 +6409,7 @@ void SetKeyDefPage( int page )
 
 void InitKeyDefPage( MENU *Menu )
 {
+	(void) Menu;
 	SetKeyDefPage( 0 );
 	MenuState = MENUSTATE_SelectKeydef;
 }
@@ -6383,6 +6417,7 @@ void InitKeyDefPage( MENU *Menu )
 
 void InitKeyDef( MENU *Menu )
 {
+	(void) Menu;
 	MenuState = MENUSTATE_SelectKeydef;
 }
 
@@ -6643,7 +6678,7 @@ void SelectRadioButton( MENUITEM *Item )
 {
 	if ( Item->Variable )
 	{
-		*((int *)(Item->Variable)) = (int) Item->Value;
+		*((int *)(Item->Variable)) = (int)(intptr_t) Item->Value;
 	}
 }
 
@@ -6664,7 +6699,7 @@ void DrawRadioButton( MENUITEM *Item )
 
 	if ( Item->Variable )
 	{
-		if ( *((int *)(Item->Variable)) == (int) Item->Value )
+		if ( *((int *)(Item->Variable)) == (int)(intptr_t) Item->Value )
 		{
 			// draw selected item
 			Print4x5Text( Item->StrPnt , x , y , 1 );
@@ -6955,7 +6990,7 @@ void DrawKeyDef( MENUITEM *Item )
 	x = (int) ( ( Item->x >> 1 ) * ModeScaleX );
 	y = (int) ( ( Item->y >> 1 ) * ModeScaleY );
 
-	page = (int) Item->Value;
+	page = (int)(intptr_t) Item->Value;
 	if ( Item->Variable && page == CurrentPage )
 	{
 		keydef = (DEFKEY *)(Item->Variable);
@@ -7002,6 +7037,7 @@ extern bool InitView(void);
 extern void ReleaseView(void);
 void ExitDetailLevels( MENU *Menu )
 {
+	(void) Menu;
 	SetGamePrefs();
 }
 
@@ -7020,6 +7056,7 @@ void InitBikerMenu( MENU *Menu )
 
 void InitBikeComputerMenu( MENU *Menu )
 {
+	(void) Menu;
 	static u_int32_t CurrentSpeechID = 0;
 	BikeComputerList.selected_item = player_config->bikecomp;
 	KillBikeChar( NULL );
@@ -7031,6 +7068,7 @@ void InitBikeComputerMenu( MENU *Menu )
 void NewInitBikeMenu ( MENU *Menu)
 //same as above, but also stores biker name
 {
+	(void) Menu;
 	Config = *player_config;
 	Config.bike = ValidBikeSelected( Config.bike );
 	SelectedBike = Config.bike;
@@ -7063,6 +7101,7 @@ void ExitBikerMenu( MENU *Menu )
 
 void MoveConfigFile( MENU *Menu )
 {
+	(void) Menu;
 	if ( !PilotReName.text[ 0 ] )
 	{
 		// new name is empty
@@ -7089,6 +7128,7 @@ void MoveConfigFile( MENU *Menu )
 ===================================================================*/
 void InitBikeList( MENU *Menu )
 {
+	(void) Menu;
 	BikeList.selected_item = ValidBikeSelected( SelectedBike );
 	strcpy(bike_name,BikeList.item[BikeList.selected_item]);
 }
@@ -7111,6 +7151,7 @@ void InitBikeListVDU( MENU *Menu )
 
 void InitLevelSelectVDU( MENUITEM *Item )
 {
+	(void) Item;
 	MenuState = MENUSTATE_SelectLevelQuick;
 }
 /*===================================================================
@@ -7120,10 +7161,11 @@ void InitLevelSelectVDU( MENUITEM *Item )
 ===================================================================*/
 void InitControls( MENU *Menu )
 {
+	(void) Menu;
     Autoleveling = Config.autolevel_rate != 0 ? true : false;
 
     float s = Config.mouse_x_sensitivity;
-    SensitivityXSlider.value = s * fabs(SensitivityXSlider.max - SensitivityXSlider.min);
+    SensitivityXSlider.value = s * (float) abs(SensitivityXSlider.max - SensitivityXSlider.min);
     if (SensitivityXSlider.value < SensitivityXSlider.min) {
         SensitivityXSlider.value = SensitivityXSlider.min;
     } else if (SensitivityXSlider.value > SensitivityXSlider.max) {
@@ -7131,7 +7173,7 @@ void InitControls( MENU *Menu )
     }
 
     s = Config.mouse_y_sensitivity;
-    SensitivityYSlider.value = s * fabs(SensitivityYSlider.max - SensitivityYSlider.min);
+    SensitivityYSlider.value = s * (float) abs(SensitivityYSlider.max - SensitivityYSlider.min);
     if (SensitivityYSlider.value < SensitivityYSlider.min) {
         SensitivityYSlider.value = SensitivityYSlider.min;
     } else if (SensitivityYSlider.value > SensitivityYSlider.max) {
@@ -7141,6 +7183,7 @@ void InitControls( MENU *Menu )
 
 void SetAutolevel( MENUITEM *item )
 {
+	(void) item;
 	Config.autolevel_rate = ( Autoleveling ) ? 0.05F : 0.0F;
 }
 
@@ -7151,10 +7194,11 @@ void SetAutolevel( MENUITEM *item )
 ===================================================================*/
 void ExitControls( MENU *Menu )
 {
+	(void) Menu;
     float sX = SensitivityXSlider.value /
-        fabs(SensitivityXSlider.max - SensitivityXSlider.min);
+        (float) abs(SensitivityXSlider.max - SensitivityXSlider.min);
     float sY = SensitivityYSlider.value /
-        fabs(SensitivityYSlider.max - SensitivityYSlider.min);
+        (float) abs(SensitivityYSlider.max - SensitivityYSlider.min);
     Config.mouse_x_sensitivity = sX;
     Config.mouse_y_sensitivity = sY;
     ExitBikerMenu(NULL);
@@ -7315,6 +7359,7 @@ void InitPilotList( void )
 ===================================================================*/
 void InitPilotName( MENU *menu )
 {
+	(void) menu;
 
 	// back up current config
 	strcpy( old_config, biker_config );
@@ -7342,6 +7387,7 @@ void InitPilotName( MENU *menu )
 
 void SetPilotName( MENUITEM *item )
 {
+	(void) item;
 	FILE *f;
 	u_int16_t tempbike;
 	static char filepath[ 255 ];
@@ -7351,7 +7397,7 @@ void SetPilotName( MENUITEM *item )
 		return;
 
 	// path to the cfg file
-	sprintf( filepath, "pilots\\%s.txt", PilotName.text );
+	snprintf( filepath, sizeof( filepath ), "pilots\\%s.txt", PilotName.text );
 
 	// open the new/existing file to cfg open
 	f = file_open( filepath, "r" );
@@ -7435,13 +7481,14 @@ void SetPilotName( MENUITEM *item )
 ===================================================================*/
 void SetPilotNameInGame( MENUITEM *item )
 {
+	(void) item;
 	FILE *f;
 	static char fname[ 255 ];
 
 	if ( !strlen( PilotNameInGame.text ) )
 		return; // abort if pilot name empty
 
-	sprintf( fname, "pilots\\%s.txt", PilotNameInGame.text );
+	snprintf( fname, sizeof( fname ), "pilots\\%s.txt", PilotNameInGame.text );
 
 	f = file_open( fname, "r" );
 	if ( f )
@@ -7474,6 +7521,7 @@ void SetPilotNameInGame( MENUITEM *item )
 ===================================================================*/
 void InitPilotReName( MENU *menu )
 {
+	(void) menu;
 	strcpy( old_config, biker_config );
 	strcpy( PilotReName.text, DEFAULT_NEWNAME );
 	PilotReName.insert_pos = strlen( PilotReName.text );
@@ -7490,6 +7538,7 @@ void InitPilotReName( MENU *menu )
 ===================================================================*/
 void RenamePilotName( MENUITEM *item )
 {
+	(void) item;
 	FILE *f;
 	u_int16_t tempbike;
 	static char fname[ 255 ];
@@ -7497,7 +7546,7 @@ void RenamePilotName( MENUITEM *item )
 	if ( !strlen( PilotReName.text ) )
 		return; // abort if pilot name empty
 
-	sprintf( fname, "pilots\\%s.txt", PilotReName.text );
+	snprintf( fname, sizeof( fname ), "pilots\\%s.txt", PilotReName.text );
 
 	f = file_open( fname, "r" );
 	if ( f )
@@ -7536,6 +7585,7 @@ void RenamePilotName( MENUITEM *item )
 ===================================================================*/
 void InitPilotMenu( MENU *Menu )
 {
+	(void) Menu;
 	InitPilotName(NULL);
 	InitPilotList();
 }
@@ -7559,6 +7609,7 @@ void InitVDUPilotMenu ( MENU *Menu )
 
 void GetBikeDetails(int Bike, MENUITEM *item)
 {
+	(void) item;
 
 	SelectedBikeFrame = BikeChars[ Bike ];
 	SelectedBikeModel = BikeModelLookup[ Bike ];
@@ -8158,11 +8209,13 @@ void GetDefaultPilot(void)
 
 void InitStartMenu( MENU *Menu )
 {
+	(void) Menu;
 }
 
 
 void ExitInGameMenu( MENU *Menu )
 {
+	(void) Menu;
 	input_grab( true );
 }
 
@@ -8180,7 +8233,7 @@ void InitInGameMenu( MENU *Menu )
 			continue;
 		if ( item->Value == &MENU_LoadSavedGame || item->Value == &MENU_SaveGame )
 		{
-			if ( MyGameStatus != STATUS_Normal ) // normal -> multiplayer game, so !normal -> single player
+			if ( ( MyGameStatus != STATUS_Normal ) && !EternityMode ) // normal -> multiplayer game, so !normal -> single player ( Eternity has no save games )
 			{
 				item->FuncSelect = MenuChange;
 				item->FuncDraw = MenuItemDrawName;
@@ -8298,6 +8351,7 @@ char *SearchKey( char c )
 
 void SelectQuit( MENUITEM *Item )
 {	
+	(void) Item;
 	if(IsHost && tracker_enabled)
 		send_tracker_finished( tracker_server, tracker_port );
 	SetGamePrefs();
@@ -8308,6 +8362,7 @@ void SelectQuit( MENUITEM *Item )
 
 void InitMultiplayerHost( MENU *Menu )
 {
+	(void) Menu;
 	int i;
 
 	LevelList.items = 0;
@@ -8327,13 +8382,14 @@ void InitMultiplayerHost( MENU *Menu )
 /* init */
 void InitMultiplayerHostVDUPeerPeer( MENU *Menu )
 {
+	(void) Menu;
 	int selected_level = -1;
 	int i;
 	char level_name[64];
 
 	config_get_strncpy( &level_name[0], 64, "LevelName", "ship" );
 
-	if(level_name || (strlen(level_name) != 0) )
+	if( level_name[0] != 0 )
 	{
 		DebugPrintf("level select: config says last level was %s\n",level_name);
 		DebugPrintf("level select: finding level by name in %d items\n",LevelList.items);
@@ -8387,18 +8443,21 @@ void InitMultiplayerHostVDUPeerPeer( MENU *Menu )
 /* exit */
 void ExitMultiplayerHostVDUPeerPeer ( MENU *Menu )
 {
+	(void) Menu;
 	// save any changes to multi player prefrences
 	SetGamePrefs();
 }
 
 void RedrawMultiplayerHostVDUPeerPeer( int * i )
 {
+	(void) i;
 	strncpy( GameTypeName, GameTypeNameTable[ GameType ], sizeof(GameTypeName) );
 	config_set_str( "LevelName", LevelList.item[ LevelList.selected_item ] );
 }
 
 void LoadLevelText( MENU *Menu )
 {
+	(void) Menu;
 	FILE *f;
 	char *newlinechar;
 
@@ -8454,9 +8513,9 @@ void GetSavedGameData( void )
 {
 	struct filetime ftime;
 	FILE	*	fp;
-	int8_t		buf[ 256 ];
-	int8_t		biker[ 256 ];
-	int8_t		filename[ 256 ];
+	char		buf[ 256 ];
+	char		biker[ 256 ];
+	char		filename[ 256 ];
 	int16_t		i;
 	int16_t		Hours, Minutes, Seconds;
 	int16_t		KilledEnemiesNum, InitEnemiesNum;
@@ -8534,7 +8593,7 @@ void GetSavedGameData( void )
 
 		sprintf( CurrentSavedGameLevel, LT_LevelName/*"level name: %s"*/, GetMissionName( buf ) );
 		if ( strcasecmp( biker, DEFAULT_PLAYER_NAME ) )
-			sprintf( CurrentSavedGameTimeLevelPlayed, LT_LevelPlayedFor1/*"%s played for %hd mins %hd secs"*/, biker, Hours * 60 + Minutes, Seconds );
+			snprintf( CurrentSavedGameTimeLevelPlayed, sizeof( CurrentSavedGameTimeLevelPlayed ), LT_LevelPlayedFor1/*"%s played for %hd mins %hd secs"*/, biker, Hours * 60 + Minutes, Seconds );
 		else
 			sprintf( CurrentSavedGameTimeLevelPlayed, LT_LevelPlayedFor2/*"played for %hd mins %hd secs"*/, Hours * 60 + Minutes, Seconds );
 		sprintf( CurrentSavedGameEnemiesKilled, LT_EnemiesKilled/*"enemies killed: %hd of %hd"*/, KilledEnemiesNum, InitEnemiesNum );
@@ -8562,6 +8621,7 @@ void GetSavedGameData( void )
 
 void InitTitleLoad( MENU *Menu )
 {
+	(void) Menu;
 	InitSinglePlayerGame( NULL );
 	InitLoadSavedGameList( NULL );
 
@@ -8581,14 +8641,30 @@ void InitTitleLoad( MENU *Menu )
 
 void ExitTitleLoad( MENU *Menu )
 {
+	(void) Menu;
 	// display proper tv
 	Models[ BackgroundModel[ TITLE_MODEL_MenuTVDummy ] ].Visible = 0;
 	Models[ BackgroundModel[ TITLE_MODEL_MenuTV ] ].Visible = 1;
 
 }
 
+void InitEternityGame( MENU *Menu )
+{
+	(void) Menu;
+	if ( !EternitySetupGame() )
+	{
+		PrintErrorMessage ( "eternity level " ETERNITY_LEVEL " is not installed", 1, NULL, ERROR_USE_MENUFUNCS );
+		return;
+	}
+	LoadLevelText( NULL );
+	strncpy( EternityMenuText, EternityLevelDescription(), sizeof( EternityMenuText ) - 1 );
+	EternityMenuText[ sizeof( EternityMenuText ) - 1 ] = 0;
+}
+
 void InitSinglePlayerGame( MENU *Menu )
 {
+	(void) Menu;
+	EternityMode = false;
 	if ( !InitLevels( SINGLEPLAYER_LEVELS ) && !InitLevels( DEFAULT_LEVELS ) )
 	{
 		//Msg( "No single player levels" );
@@ -8600,6 +8676,7 @@ void InitSinglePlayerGame( MENU *Menu )
 
 void SelectQuitCurrentGame( MENUITEM *Item )
 {
+	(void) Item;
 	// If the host is performing transfer of stuff to other players wait until hes finished before he quits..
 	if( HostDuties )
 	{
@@ -8659,6 +8736,7 @@ void AddBikeArrow( char *name, int num )
 
 void ExitBikeSelection( MENUITEM * item )
 {
+	(void) item;
 	
 #if 0
 	if( ( BikeList.selected_item >= 0 ) && ( BikeList.selected_item < MAXBIKETYPES ) )
@@ -8727,6 +8805,7 @@ void ExitBikeSelection( MENUITEM * item )
 
 void ExitBikeComputerSelection( MENUITEM * item )
 {
+	(void) item;
 	static u_int32_t CurrentSpeechID = 0;
 
 	player_config->bikecomp = BikeComputerList.selected_item;
@@ -8748,6 +8827,7 @@ void ExitBikeComputerSelection( MENUITEM * item )
 ===================================================================*/
 void MenuGoFullScreen( MENUITEM *Item )
 {
+	(void) Item;
 	if( MyGameStatus == STATUS_Title )
 	{
 		LastMenu = CurrentMenu;	
@@ -8781,6 +8861,7 @@ void MenuGoFullScreen( MENUITEM *Item )
 ===================================================================*/
 void MakeModeList( MENU *Menu )
 {
+	(void) Menu;
 	int i;
 	ModeList.items = 0;
 	ModeList.top_item = 0;
@@ -8822,12 +8903,14 @@ void MakeModeList( MENU *Menu )
 ===================================================================*/
 void MenuSelectMode( MENU *Menu )
 {
+	(void) Menu;
 	if ( render_info.CurrMode != WhichMode[ModeList.selected_item] )
 		RenderModeSelect(WhichMode[ModeList.selected_item], render_info.fullscreen, render_info.vsync);
 }
 
 void NewMenuSelectMode( MENUITEM *Item )
 {
+	(void) Item;
 	int mode = WhichMode[ModeList.selected_item];
 
 	LastMenu = CurrentMenu;	
@@ -8857,6 +8940,7 @@ void NewMenuSelectMode( MENUITEM *Item )
 
 void InitDebugMenu( MENU *Menu )
 {
+	(void) Menu;
 	InitRoomList();
 	if ( RoomList.selected_item >= 0 && RoomList.selected_item < RoomList.items )
 		strncpy( RoomName.text, RoomList.item[ RoomList.selected_item ], sizeof( RoomName.text ) );
@@ -8888,6 +8972,7 @@ void InitRoomList( void )
 
 void SetRoomName( MENUITEM *item )
 {
+	(void) item;
 	if ( !strlen( RoomName.text ) )
 		return; // abort if room name empty
 	if ( GotoRoom( WhoIAm, RoomName.text ) )
@@ -8906,6 +8991,7 @@ void SetRoomName( MENUITEM *item )
 
 void ChooseRoom( MENUITEM *item )
 {
+	(void) item;
 	if ( RoomList.selected_item < 0 || RoomList.selected_item >= Mloadheader.num_groups )
 		return; // abort if invalid room
 	if ( GotoRoom( WhoIAm, RoomList.item[ RoomList.selected_item ] ) )
@@ -8921,11 +9007,12 @@ void ChooseRoom( MENUITEM *item )
 	MenuExit();
 }
 
-int8_t	DebuggingString[] = "Cheating";
-int8_t	NotDebuggingString[] = "No Longer Cheating";
+char	DebuggingString[] = "Cheating";
+char	NotDebuggingString[] = "No Longer Cheating";
 
 void DebugModeChanged( MENUITEM *item )
 {
+	(void) item;
 	if( DebugInfo )
 	{
 		strcpy( &MacroText4.text[0], &DebuggingString[0] );
@@ -8943,16 +9030,19 @@ void DebugModeChanged( MENUITEM *item )
 
 void SavePickups( MENUITEM *item )
 {
+	(void) item;
 	SavePickupsPositions();
 }
 
 void ShowNodeToggle( MENUITEM *item )
 {
+	(void) item;
 	ShowNodeNetwork( ( ShowNode ) ? 1 : 0 );
 }
 
 void ShowStartPointsToggle( MENUITEM *item )
 {
+	(void) item;
 	if( ShowStartPoints )
 	{
 		DisplayStartPoints();
@@ -9202,6 +9292,7 @@ void PauseDemoToggle( MENUITEM *Item )
 
 void InitLevelSelect( MENU *Menu )
 {
+	(void) Menu;
 	int i;
 
     for (i = 0; i < NumLevels; i++)
@@ -9214,6 +9305,7 @@ void InitLevelSelect( MENU *Menu )
 
 void GoToStats( MENUITEM *Item )
 {
+	(void) Item;
 	CurrentMenu = NULL;
 	CurrentMenuItem = NULL;
 	MenuStackLevel = 0;
@@ -9230,6 +9322,7 @@ void GoToStats( MENUITEM *Item )
 ===================================================================*/
 void ExitLevelSelect( MENU * Menu )
 {
+	(void) Menu;
 	CurrentMenu = NULL;
 	CurrentMenuItem = NULL;
 	MenuStackLevel = 0;
@@ -9650,6 +9743,7 @@ bool TintModelVertices( u_int16_t Model, float percent, EXCLUDEDVERTICES *Exclud
 
 void GetExtremeOffsets( u_int16_t Model, PLANE *plane, float *minoffset, float *maxoffset )
 {
+	(void) plane;
 	u_int16_t					Group;
 	u_int16_t					ExecBuf;
 	MXALOADHEADER	*		ModelHeaderPtr;
@@ -9948,6 +10042,7 @@ void ResetDisc(int disc)
 
 void DifficultySet (MENUITEM *item)
 {
+	(void) item;
 #if 0
 	StackMode = DISC_MODE_ONE;
 	StackStatus = DISC_EXPAND;
@@ -10137,7 +10232,7 @@ void AddToFlatMenuList( MENUITEM *Item )
 
 		if (current >= l->items)
 		{
-			if (TextInfo->text != (u_int8_t*)EmptyString)
+			if (TextInfo->text != (char*)EmptyString)
 			{	
 				TextInfo->text = EmptyString;
 				PrintTextItem(TextInfo);
@@ -10483,7 +10578,7 @@ TEXTINFO * DrawFlatRadioBtnStatus( MENUITEM *Item )
 		TextInfo->font = Item->font;
 		TextInfo->flags = Item->highlightflags;
 
-		if ( *((int *)(Item->Variable)) == (int) Item->Value )
+		if ( *((int *)(Item->Variable)) == (int)(intptr_t) Item->Value )
 		{
 			TextInfo->text = RadioBtnSelected;
 		}else
@@ -11330,7 +11425,7 @@ void DrawGeneralWeaponText( MENUITEM *Item )
 		// if the same as existing item, no need to redraw...
 		if ((TextInfo->xmin == Item->x + offset) &&
 			(TextInfo->ymin == (((Item->ymax - Item->y)/Total_Slots) * line) + Item->y) &&
-			(TextInfo->text == (u_int8_t*)DescriptionList[WeaponList[i]]))
+			(TextInfo->text == (char*)DescriptionList[WeaponList[i]]))
 			continue;
 
 		TextInfo->xmin = Item->x + offset;
@@ -11352,6 +11447,7 @@ void DrawGeneralWeaponText( MENUITEM *Item )
 
 static u_int16_t GetNumUsed( int16_t *priority, bool *valid, u_int16_t Max )
 {
+	(void) Max;
 	u_int16_t i, unused;
 
 	unused = 0;
@@ -11393,6 +11489,7 @@ void DrawSecondaryWeapons( MENUITEM *Item )
 
 void StoreWeaponOrder( MENU *Menu )
 {
+	(void) Menu;
 	int i;
 
 	for (i = 0; i < MaxWeapons - Num_Unused_Weapons; i++)
@@ -11529,13 +11626,12 @@ void KillTextInfo ( TEXTINFO *TextInfo )
 ===================================================================*/
 void VduClear ( void )
 {
-	int i, tempstacklevel, slidertype;
+	int	i, slidertype;
 	MENUITEM *Item;
 	SLIDER *slider;
 
 	NewTextCharDisplayed = false;
 
-	tempstacklevel = 0;
 
 	for (i=0; i<TextStackLevel; i++)
 		if ( TextStack[ i ] )
@@ -11685,7 +11781,7 @@ bool FormatTextItem(int start, int end, TEXTINFO *TextInfo, bool *newline)
 
 	for (i = start; i <= end; i++)
 	{
-		CurrentChar = TextLookup[font][TextInfo->text[i]];
+		CurrentChar = TextLookup[font][(u_int8_t) TextInfo->text[i]];
 					  
 		if ((CurrentChar) || (TextInfo->text[i] == '~'))
 		{
@@ -11830,7 +11926,7 @@ bool DrawTextEditCursor( TEXTINFO *TextInfo, int font )
 	xmin = TextInfo->char1x;
 	ymin = TextInfo->text_y_min;
 
-	Bit_Ptr = ( Title_Fonts_Header->Bit_Info + (int16_t)(TextLookup[font][cursor]) );
+	Bit_Ptr = ( Title_Fonts_Header->Bit_Info + (int16_t)(TextLookup[font][(u_int8_t) cursor]) );
 	Off_Ptr = ( Title_Fonts_Header->Off_Info + Bit_Ptr->startbit );
 	Box_Ptr = ( Title_Fonts_Header->Box_Info + ( Off_Ptr->box & 0x0fff ) );
 
@@ -11838,7 +11934,7 @@ bool DrawTextEditCursor( TEXTINFO *TextInfo, int font )
 
 	for (i = t->VDU_insert_pos; i < t->insert_pos; i++)
 	{
-		lookup = TextLookup[font][TextInfo->text[TextInfo->startpoint[0] + i - t->VDU_insert_pos]];
+		lookup = TextLookup[font][(u_int8_t) TextInfo->text[TextInfo->startpoint[0] + i - t->VDU_insert_pos]];
 
 		if (lookup != 0)
 		{
@@ -11867,7 +11963,7 @@ bool DrawTextEditCursor( TEXTINFO *TextInfo, int font )
 		ScrPolys[TempPoly].Trans = 255;				
 		ScrPolys[TempPoly].Xscale = VduScaleX;				
 		ScrPolys[TempPoly].Yscale = VduScaleY;			  
-		ScrPolys[TempPoly].Frame = TextLookup[font][cursor];
+		ScrPolys[TempPoly].Frame = TextLookup[font][(u_int8_t) cursor];
 		ScrPolys[TempPoly].Frm_Info = &Title_Fonts_Header;
 					
 		AddScrPolyToTPage( TempPoly, GetTPage( *ScrPolys[ TempPoly ].Frm_Info, 0 ) );
@@ -11922,22 +12018,20 @@ void GetTextPos(TEXTINFO *TextInfo, float *xpos, float *ypos, int line, float to
 bool DisplayTextCharacter(TEXTINFO *TextInfo, int line, int pos, int font, float totalheight)
 {
    
-	float xpos, ypos, currentx, currenty, xmin;
+	float	xpos, ypos, xmin;
 	BIT_INFO	*	Bit_Ptr;
 	BOX_INFO	*	Box_Ptr;
 	OFF_INFO	*	Off_Ptr;
 	bool	OKtoProcess;
 	u_int16_t TempPoly;
 
-	currentx = TextInfo->currentx[line];
-	currenty = TextInfo->currenty;
 
 	xmin = (TextInfo->xmin + VDUoffsetX) * ModeScaleX;
 
 	OKtoProcess = false;
 
 	if ((pos != -1) && (pos != -2))
-	{	if (TextLookup[font][TextInfo->text[pos]])
+	{	if (TextLookup[font][(u_int8_t) TextInfo->text[pos]])
 			OKtoProcess = true;		
 //		else
 			//TextInfo->currentchar[line]++;
@@ -11972,7 +12066,7 @@ bool DisplayTextCharacter(TEXTINFO *TextInfo, int line, int pos, int font, float
 		case -2:
 			break;
 		default:
-			Bit_Ptr = ( Title_Fonts_Header->Bit_Info + (int16_t)(TextLookup[font][TextInfo->text[pos]]) );
+			Bit_Ptr = ( Title_Fonts_Header->Bit_Info + (int16_t)(TextLookup[font][(u_int8_t) TextInfo->text[pos]]) );
 			Off_Ptr = ( Title_Fonts_Header->Off_Info + Bit_Ptr->startbit );
 			Box_Ptr = ( Title_Fonts_Header->Box_Info + ( Off_Ptr->box & 0x0fff ) );
 
@@ -12015,7 +12109,7 @@ bool DisplayTextCharacter(TEXTINFO *TextInfo, int line, int pos, int font, float
 					ScrPolys[TempPoly].Type = SCRTYPE_LastAFrame;
 					break;
 				default:
-					ScrPolys[TempPoly].Frame = TextLookup[font][TextInfo->text[pos]];
+					ScrPolys[TempPoly].Frame = TextLookup[font][(u_int8_t) TextInfo->text[pos]];
 			}
 								
 			ScrPolys[TempPoly].Frm_Info = &Title_Fonts_Header;
@@ -12125,7 +12219,7 @@ bool VduFinished( MENU *Menu )
 
 void DisplayTextItem (TEXTINFO *TextInfo)
 {
-	int i, j, font, num_invalid_chars, skip, UpToChar;
+	int	i, j, font, skip, UpToChar;
 	float totalheight = 0.0;
 	TEXTINFO TempTextInfo;
   	TEXT *t = NULL;
@@ -12136,7 +12230,6 @@ void DisplayTextItem (TEXTINFO *TextInfo)
 	
 	font = GetScreenFont(TextInfo->font);
 
-	num_invalid_chars = 0;
 
 	for (i = 0; i < TextInfo->num_lines; i++)
 	{
@@ -12185,7 +12278,7 @@ void DisplayTextItem (TEXTINFO *TextInfo)
 
 			if (j != UpToChar)
 			{
-				if (TextLookup[font][TextInfo->text[TextInfo->startpoint[i] + j]])
+				if (TextLookup[font][(u_int8_t) TextInfo->text[TextInfo->startpoint[i] + j]])
 					DisplayTextCharacter(TextInfo, i,TextInfo->startpoint[i] + j, font, totalheight);
 			}
 		}
@@ -12238,7 +12331,7 @@ void GetFinalChars( TEXTINFO *TextInfo, int currentpos, int length)
 
 	for (i = currentpos; i < length; i++)
 	{
-		Bit_Ptr = ( Title_Fonts_Header->Bit_Info + (int16_t)(TextLookup[font][TextInfo->text[i]]) );	// right arrow character
+		Bit_Ptr = ( Title_Fonts_Header->Bit_Info + (int16_t)(TextLookup[font][(u_int8_t) TextInfo->text[i]]) );	// right arrow character
 		Off_Ptr = ( Title_Fonts_Header->Off_Info + Bit_Ptr->startbit );
 		Box_Ptr = ( Title_Fonts_Header->Box_Info + ( Off_Ptr->box & 0x0fff ) );
 
@@ -12259,7 +12352,7 @@ void PrintTextItem (TEXTINFO *TextInfo)
 {
 	int StartPos;
 	int length;
-	u_int8_t *str = NULL;
+	char *str = NULL;
 	int i;
 	bool newline;
 
@@ -12348,13 +12441,12 @@ void PrintTextItem (TEXTINFO *TextInfo)
 
 void ProcessTextItems (void)
 {
-	int i, teletypenum;
+	int	i;
 	static float VidTextSfxPause = 0.0F;
 	static float theta = 0.0F;
 	u_int8_t r, g, b;
 	float multiplier;
 
-	teletypenum = 0;
 
 	for (i = 0; i < MAXHIGHLIGHTITEMS; i++)
 	{	HighlightItem[i] = NULL;
@@ -12730,6 +12822,7 @@ void RotateBracket(float time, float start, float end)
 
 void DarkenRoomForStart( MENU *Menu )
 {
+	(void) Menu;
 	RoomDarkness = 0.0F;
 	DarkenRoom2(RoomDarkness);
 }
@@ -12885,32 +12978,12 @@ void LoadBikeChar(MENUITEM *Item)
 
 void LoadBikeCharPic(MENUITEM *Item)
 {
-	int Biker;
-	float xmin, xmax, ymin, ymax;
-	FRAME_INFO **header;
-
-	xmin = (Item->x + VDUoffsetX) * ModeScaleX;
-	xmax = (Item->xmax + VDUoffsetX) * ModeScaleX;
-	ymin = (Item->y + VDUoffsetY) * ModeScaleY;
-	ymax = (Item->ymax + VDUoffsetY) * ModeScaleY;
-
-	Biker = SelectedBikeFrame;
-
-	if ((Biker <= 7) && (Biker >= 0))
-		header = &Title_Chars1_Header;
-	else
-	{	if ((Biker >= 8) && (Biker <= 15))
-		{
-			Biker -= 8;
-			header = &Title_Chars2_Header;
-		}
-		else
-			return;
-	}
+	(void) Item;	// nothing to load in this build
 }
 
 void KillBikeCharPic( MENU *Menu )
 {
+	(void) Menu;
 	if (BikerDisplayed)
 	{	KillUsedScrPoly ( BikerScrPoly );
 		BikerScrPoly = (u_int16_t)-1;
@@ -12965,6 +13038,7 @@ void LoadSavedGamePic( char *file )
 
 void KillLevelPic( MENU *Menu )
 {
+	(void) Menu;
 	if (LevelDisplayed)
 	{	KillUsedScrPoly ( LevelScrPoly );
 		LevelScrPoly = (u_int16_t)-1;
@@ -13121,6 +13195,7 @@ void KillBikeChar(MENU *Menu)
 
 void InitEventGeneralPan(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	OldLookPos = Look;
 	OldViewPos = View;
 
@@ -13131,6 +13206,7 @@ void InitEventGeneralPan(TITLE_EVENT *TitleEvent)
 
 void InitEventDiscPan(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	//InitEventGeneralPan(TitleEvent);
 	//VduClear();
 	//VDU_Ready = false;
@@ -13149,11 +13225,13 @@ void EventDiscPan(TITLE_EVENT *TitleEvent)
 
 void ExitEventDiscPanFromRight(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	OldSelectedBike = -1;
 }
 
 void InitEventRightVDUPan(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	MATRIX Mat_R;
 
 	//InitEventGeneralPan(TitleEvent);
@@ -13191,12 +13269,14 @@ void EventRightVDUPan(TITLE_EVENT *TitleEvent)
 
 void ExitEventVDUPan(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	ProcessVduItems( CurrentMenu );
 	VDU_Ready = true;
 }
 
 void InitEventLeftVDUPan(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	MATRIX Mat_R;
 
 	//InitEventGeneralPan(TitleEvent);
@@ -13235,6 +13315,7 @@ void EventLeftVDUPan(TITLE_EVENT *TitleEvent)
 
 void InitEventRotateOutRightVDU(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	OldVDUrot = VDUrot;
 	OldBracketRot = BracketRot;
 }
@@ -13252,11 +13333,13 @@ void EventRotateOutRightVDU(TITLE_EVENT *TitleEvent)
 
 void ExitEventRotateOutVDU(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	PlaySfx( SFX_VduOn, 0.8F );
 }
 
 void InitEventRotateInRightVDU(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	OldVDUrot = VDUrot;
 	OldBracketRot = BracketRot;
 
@@ -13276,13 +13359,13 @@ void EventRotateInRightVDU(TITLE_EVENT *TitleEvent)
 
 void ExitEventRotateInRightVDU(TITLE_EVENT *TitleEvent)
 {
-	int i;
+	(void) TitleEvent;
 
-	i = 0;
 }
 
 void InitEventRotateOutLeftVDU(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	OldVDUrot = VDUrot;
 	OldBracketRot = BracketRot;
 }
@@ -13299,6 +13382,7 @@ void EventRotateOutLeftVDU(TITLE_EVENT *TitleEvent)
 
 void InitEventRotateInLeftVDU(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	OldVDUrot = VDUrot;
 	OldBracketRot = BracketRot;
 
@@ -13318,6 +13402,7 @@ void EventRotateInLeftVDU(TITLE_EVENT *TitleEvent)
 
 void InitEventDarkenRoom(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	OldRoomDarkness = RoomDarkness;
 }
 void EventDarkenRoom(TITLE_EVENT *TitleEvent)
@@ -13336,6 +13421,7 @@ void EventDarkenRoom(TITLE_EVENT *TitleEvent)
 
 void InitEventLightenRoom(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	OldRoomDarkness = RoomDarkness;
 }
 void EventLightenRoom(TITLE_EVENT *TitleEvent)
@@ -13351,12 +13437,14 @@ void EventLightenRoom(TITLE_EVENT *TitleEvent)
 
 void InitEventFadeOnHoloLight(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	OldHoloLightBrightness = HoloLightBrightness;
 	Models[BackgroundModel[TITLE_MODEL_HoloLight]].Visible = 1;
 }
 
 void TriggerBikeSpeech( TITLE_EVENT *TitleEvent )
 {
+	(void) TitleEvent;
 	static u_int32_t CurrentSpeechID = 0;
 
 	if( MyGameStatus != STATUS_Title )
@@ -13386,10 +13474,12 @@ void EventFadeOnHoloLight(TITLE_EVENT *TitleEvent)
 
 void ExitEventFadeOffHoloLight(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 }
 
 void InitEventFadeOffHoloLight(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	OldHoloLightBrightness = HoloLightBrightness;
 	Models[BackgroundModel[TITLE_MODEL_HoloLight]].Visible = 0;
 }
@@ -13409,6 +13499,7 @@ void EventFadeOffHoloLight(TITLE_EVENT *TitleEvent)
 
 void InitEventRaiseHoloPad(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	OldHoloPadHeight = Models[BackgroundModel[TITLE_MODEL_Holopad]].Pos.y;
 }
 
@@ -13427,10 +13518,12 @@ void EventRaiseHoloPad(TITLE_EVENT *TitleEvent)
 
 void ExitEventRaiseHolopad(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 }
 
 void InitEventLowerHoloPad(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	OldHoloPadHeight = Models[BackgroundModel[TITLE_MODEL_Holopad]].Pos.y;
 	HolopadJudderReq = true;
 }
@@ -13450,6 +13543,7 @@ void EventLowerHoloPad(TITLE_EVENT *TitleEvent)
 
 void InitEventJudderHoloPad(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 }
 
 void EventJudderHoloPad(TITLE_EVENT *TitleEvent)
@@ -13481,12 +13575,14 @@ void EventJudderHoloPad(TITLE_EVENT *TitleEvent)
 
 void ExitEventJudderHoloPad(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	HolopadJudderReq = false;
 }
 
 
 void InitEventDiscPanFromRightInit(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	//InitEventGeneralPan(TitleEvent);
 }
 
@@ -13501,6 +13597,7 @@ void EventDiscPanInit(TITLE_EVENT *TitleEvent)
 
 void InitEventLowerStack( TITLE_EVENT *TitleEvent )
 {
+	(void) TitleEvent;
 	PlaySfx( SFX_StackDown, 1.0F );
 }
 
@@ -13521,10 +13618,12 @@ void EventLowerStack(TITLE_EVENT *TitleEvent)
 
 void ExitEventLowerStack(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 }
  
 void InitEventJudderStack(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	StackJudderNum = 0;
 	StackRotAmount = 0.0F;
 	OldStackRotAmount = 0.0F;
@@ -13564,20 +13663,24 @@ void EventJudderStack(TITLE_EVENT *TitleEvent)
 
 void ExitEventDiscPanInit( TITLE_EVENT *TitleEvent )
 {
+	(void) TitleEvent;
 }
 
 void InitEventExpandBike(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	ShowHoloModel( HoloModelLookup[ BikeList.selected_item ] );
 }
 
 void InitEventExpandCrystal(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	ShowHoloModel( TITLE_MODEL_Crystal );
 }
 
 void ExitEventExpandBike(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	BikeExpanded = true;
 	
 	if ( CurrentMenu != &MENU_NEW_ChangeBike )
@@ -13586,6 +13689,7 @@ void ExitEventExpandBike(TITLE_EVENT *TitleEvent)
 
 void InitEventShrinkBike(TITLE_EVENT *TitleEvent)
 {
+	(void) TitleEvent;
 	/*
 	BikeExpanded = false;
 	
@@ -13790,23 +13894,20 @@ void ProcessTimers(void)
 							   
 void DrawHighlightBox(TEXTINFO *TextInfo, u_int8_t r, u_int8_t g, u_int8_t b)
 {
-	float xmin, ymin, xmax, ymax, widthX, widthY, height, length, templength, actuallength;
-	int i, font;
+	float	xmin, ymin, xmax, ymax, widthX, widthY, length, actuallength;
+	int	i;
 
 	if(!TextInfo)return;
 
-	font = GetScreenFont(TextInfo->font);
+	GetScreenFont(TextInfo->font);
 
 	widthX = (float)ceil(ModeScaleX);
 	widthY = (float)ceil(ModeScaleY);
 
-	height = 0.0F;
 	length = 0.0F;
 	actuallength = 0.0F;
-	templength = 0.0F;
 	for (i = 0; i < TextInfo->num_lines; i++)
 	{
-		height += TextInfo->height[i];
 		
 		if (TextInfo->currentx[i] > length)
 			length = TextInfo->currentx[i];
@@ -13872,6 +13973,7 @@ u_int16_t PlotHighlightPoly (float xmin, float ymin, float xmax, float ymax, u_i
 
 void SelectConnectionToStart (MENUITEM *Item)
 {
+	(void) Item;
 	MenuState = MENUSTATE_Select;
 }
 
@@ -13903,11 +14005,13 @@ void SelectConnectionToJoin (MENUITEM *Item)
 
 void UpdateSessions ( int *dummy )
 {
+	(void) dummy;
 	GetPlayersInCurrentSession ( NULL );
 }
 
 void GetInitialPlayers ( MENU *menu )
 {
+	(void) menu;
 	NumOfPlayersSlider.oldvalue = -1;
 	PlayersList.display_items = 16;
 	GetPlayersInCurrentSession ( NULL );
@@ -13935,7 +14039,6 @@ void SendTitleMessage(MENUITEM *Item)
 
 void AddTitleMessage(LPTEXTMSG lpTextMsg)
 {
-	char tempbuf[ 256 ];
 	
 	if (TotalTitleMsgs != MAX_TITLE_MSGS)
 	{
@@ -14039,6 +14142,7 @@ void PrintErrorMessage (char *ErrorStr, int BackBy, MENU *NewMenu, int type)
 
 void MenuItemBackFromError ( MENUITEM *Item )
 {
+	(void) Item;
 	MENUITEM ChangeItem;
 	int i;
 
@@ -14074,6 +14178,7 @@ void MenuItemBackFromError ( MENUITEM *Item )
 
 void SelectConfigureAxisMenu ( MENUITEM *Item )
 {
+	(void) Item;
 	if ( !strcasecmp( JoystickList.item[ JoystickList.selected_item ], "Spacetec SpaceOrb 360" ) 
 		&& !SpaceOrbSetup )
 	{
@@ -14087,6 +14192,7 @@ void SelectConfigureAxisMenu ( MENUITEM *Item )
 
 void InitJoystickList ( MENU *Menu )
 {
+	(void) Menu;
 	int i, j;
 	bool jsfound = false;
 
@@ -14127,6 +14233,7 @@ void InitJoystickList ( MENU *Menu )
 
 void InitJoystickAxisConfig ( MENU *Menu)
 {
+	(void) Menu;
 	int i, j;
 //	float mid;
 	SCRPOLY_RGB light, dark, polycol[NUM_SHIP_AXIS_ACTIONS][2];
@@ -14327,6 +14434,7 @@ void UpdateAxisPtr( float pos )
 
 void ChooseJoyAxis( MENUITEM *Item )
 {
+	(void) Item;
 	int i, joystick, axis, action;
 	MENUITEM *ToggleItem=NULL, *SliderItem=NULL, *CheckItem=NULL, *AxisActionItem=NULL, *SensitivityItem=NULL, *FineItem=NULL;
 	float sensitivity;
@@ -14424,6 +14532,7 @@ void InitShipActionList( void )
 
 void AssignShipActionToJoyAxis( MENUITEM *Item)
 {
+	(void) Item;
 	int axis;
 	
 	axis = AxisMap[JoystickAxisList.selected_item];
@@ -14433,6 +14542,7 @@ void AssignShipActionToJoyAxis( MENUITEM *Item)
 
 void SetAxis( MENU *Menu )
 {
+	(void) Menu;
 	int i;
 	
 	SetUpJoystickAxis(JoystickMap[JoystickList.selected_item]);
@@ -14444,6 +14554,7 @@ void SetAxis( MENU *Menu )
 
 void SetAxisInv( MENUITEM *Item )
 {
+	(void) Item;
 	int axis;
 
 	axis = AxisMap[JoystickAxisList.selected_item];
@@ -14452,6 +14563,7 @@ void SetAxisInv( MENUITEM *Item )
 
 void SetAxisFineControl( MENUITEM *Item )
 {
+	(void) Item;
 	int axis;
 
 	axis = AxisMap[JoystickAxisList.selected_item];
@@ -14460,6 +14572,7 @@ void SetAxisFineControl( MENUITEM *Item )
 
 void SetAxisDeadzone( MENUITEM *Item )
 {
+	(void) Item;
 	int axis;
 
 	axis = AxisMap[JoystickAxisList.selected_item];
@@ -14470,6 +14583,7 @@ void SetAxisDeadzone( MENUITEM *Item )
 
 void SetAxisSensitivity( MENUITEM *Item )
 {
+	(void) Item;
 	int axis;
 
 	axis = AxisMap[JoystickAxisList.selected_item];
@@ -14479,6 +14593,7 @@ void SetAxisSensitivity( MENUITEM *Item )
 
 void CheckJoyAxis( int *dummy )
 {
+	(void) dummy;
 	int joystick = JoystickMap[JoystickList.selected_item];
 	int axis;
 	float pos;
@@ -14544,6 +14659,7 @@ void CheckJoyAxis( int *dummy )
 
 void ExitJoySetup( MENU *Menu )
 {
+	(void) Menu;
    int joystick, i, j, k;
 	
 	for ( i = 0; i < JoystickList.items; i++ )
@@ -14586,6 +14702,7 @@ void ExitJoySetup( MENU *Menu )
 
 void ExitMouseSetup( MENU *Menu )
 {
+	(void) Menu;
 //	if ( memcmp( &Config, player_config, sizeof( Config ) ) )
 	{
 		*player_config = Config;
@@ -14614,17 +14731,20 @@ void SelectVDUList ( MENUITEM *Item )
 
 void GoToNextLevel( MENUITEM *Item )
 {
+	(void) Item;
 	StartASinglePlayerGame( NULL );
 }
 
 void TitleLoadGame( MENUITEM *Item )
 {
+	(void) Item;
 	LoadASinglePlayerGame( NULL );
 }
 
 
 void RestoreDefaultControlSettings( MENUITEM *Item )
 {
+	(void) Item;
 	// replace config...
 	Config = default_config;
 	Config.bike = ValidBikeSelected( Config.bike );
@@ -14642,12 +14762,19 @@ void RestoreDefaultControlSettings( MENUITEM *Item )
 
 void InitSelectedLevelText( MENU *Menu )
 {
+	(void) Menu;
 //	strcpy( SelectedLevelText, MissionBriefing[ CurrentLevel ] );
 }
 
 void PrepareNextLevelStart( MENU *Menu )
 {
+	(void) Menu;
 	LoadLevelText( NULL );
+	if( EternityMode )
+	{
+		strncpy( SelectedLevelText, EternityLevelDescription(), MAX_LEVEL_TEXT_LENGTH - 1 );
+		SelectedLevelText[ MAX_LEVEL_TEXT_LENGTH - 1 ] = 0;
+	}
 	MyGameStatus = STATUS_WaitingToStartSinglePlayer; 
 }
 
@@ -14665,6 +14792,7 @@ void HostAboutToStart( MENUITEM *Item )
 
 void ExitSoundMenu( MENU *Menu )
 {
+	(void) Menu;
 	write_config( player_config, biker_config );
 }
 
@@ -14676,6 +14804,7 @@ void MakeUnselectable( MENUITEM *Item )
 
 void SendQuickText( MENUITEM *Item )
 {
+	(void) Item;
 	MenuExit();
 	SendGameMessage(MSG_TEXTMSG, 0, 0, TEXTMSGTYPE_QuickTaunt, 0);
 	QuickText.text[0] = 0;
@@ -14684,6 +14813,7 @@ void SendQuickText( MENUITEM *Item )
 }
 void SendQuickTextWhisper( MENUITEM *Item )
 {
+	(void) Item;
 	MenuExit();
 	SendGameMessage(MSG_TEXTMSG, 0, 0, TEXTMSGTYPE_QuickTauntWhisper, 0);
 	QuickTextWhisper.text[0] = 0;
@@ -14694,6 +14824,7 @@ void SendQuickTextWhisper( MENUITEM *Item )
 
 void InitCrystalsFoundText( MENU *Menu )
 {
+	(void) Menu;
 	if ( CrystalsFound == 1 )
 	{
 		sprintf( CrystalsFoundText, LT_OneCrystalFound, CrystalsFound );
@@ -14757,12 +14888,14 @@ void InitCrystalsFoundText( MENU *Menu )
 
 void SelectGoldBarModel( MENU *Menu )
 {
+	(void) Menu;
 	ShowHoloModel( TITLE_MODEL_GoldBar );
 }
 
 bool InitScene(void);
 void AfterSpecialMessage( MENUITEM *Item )
 {
+	(void) Item;
 	switch( GameCompleted )
 	 {
 	 case GAMECOMPLETE_GotAllCrystalsSoFar:
@@ -14781,6 +14914,7 @@ void AfterSpecialMessage( MENUITEM *Item )
 
 void NextLevelOrGameComplete( MENUITEM *Item )
 {
+	(void) Item;
 	// kill off hololight, holopad & holo-object
 	KillHoloModel();
 	Models[BackgroundModel[TITLE_MODEL_HoloLight]].Visible = 0;
@@ -14819,6 +14953,7 @@ void NextLevelOrGameComplete( MENUITEM *Item )
 
 char TypeFileName( TEXT *t, char c )
 {
+	(void) t;
 	switch ( c )
 	{
 	case '\\':
@@ -14932,6 +15067,7 @@ bool DeleteSavedGame( LIST *l, int item )
 
 void SaveMacros( MENUITEM *Item )
 {
+	(void) Item;
 	strcpy( player_config->macro1, MacroText1.text ); 
 	strcpy( player_config->macro2, MacroText2.text ); 
 	strcpy( player_config->macro3, MacroText3.text ); 
@@ -15059,8 +15195,8 @@ u_int16_t NextHoloModel;
 #define HOLOSCANSPEED 0.5F
 #define NUM_HOLO_SCANPLANES 2
 PLANE HoloPlane[ NUM_HOLO_SCANPLANES ] = {
-	{ 0.0F, 0.0F, -1.0F, 0.0F },
-	{ 0.0F, 0.0F, 1.0F, 0.0F },
+	{ { 0.0F, 0.0F, -1.0F }, 0.0F },
+	{ { 0.0F, 0.0F, 1.0F }, 0.0F },
 };
 float MinHoloPlaneOffset[ NUM_HOLO_SCANPLANES ];
 float MaxHoloPlaneOffset[ NUM_HOLO_SCANPLANES ];
@@ -15275,7 +15411,6 @@ void ProcessFlyGirl( float scale )
 
 void ProcessHoloModel( void )
 {
-	float oldtimer;
 	bool reload = false;
 
 	HoloRot.y -= 0.5F * framelag;
@@ -15290,7 +15425,6 @@ void ProcessHoloModel( void )
 		return;
 	}
 
-	oldtimer = HoloModelTimer;
 	
 	switch( HoloModelMode )
 	{
@@ -15413,6 +15547,7 @@ void UnToggleOption( bool *toggle )
 
 void ToggleBikeEngines( MENUITEM *Item )
 {
+	(void) Item;
 	if ( !BikeEnginesOn )
 	{
 		// call to stop bike engines
@@ -15436,11 +15571,13 @@ void InitTitleMessaging( void )
 
 void WatchPlayerSelected( MENUITEM *Item)
 {
+	(void) Item;
 	WatchPlayerSelect.value = HostGamePlayersWhoIAm[HostPlayersList.selected_item];
 }
 
 void InitWatchList( MENU *Menu )
 {
+	(void) Menu;
 	BYTE i;
 
 	// refresh the list of players so we can select one for watch mode
@@ -15469,6 +15606,7 @@ void InitWatchList( MENU *Menu )
 
 void RefreshHostPlayersList( LIST *List )
 {
+	(void) List;
 	BYTE i;
 
 	HostPlayersList.items = 0;
@@ -15486,6 +15624,7 @@ void RefreshHostPlayersList( LIST *List )
 
 void InitHostMenu( MENU *Menu )
 {
+	(void) Menu;
 	HostPlayersList.display_items = 16;
 	HostPlayersList.selected_item = -1;
 	HostPlayersList.FuncInfo = RefreshHostPlayersList;
@@ -15493,6 +15632,7 @@ void InitHostMenu( MENU *Menu )
 
 void HostListPlayerSelected( MENUITEM *Item )
 {
+	(void) Item;
 	// this is called directly after a player is selected
 	SendGameMessage(MSG_YOUQUIT, 0, (BYTE) HostGamePlayersWhoIAm[HostPlayersList.selected_item] , 0, 0);
 
@@ -15523,6 +15663,7 @@ bool GeneralTimeout( float *timer )
 
 void TitleReset( MENUITEM *item )
 {
+	(void) item;
 	MenuAbort();
 	SetInitialTitleParams();
 	PlaceObjects();
@@ -15551,6 +15692,8 @@ void InitInGameLevelSelect( MENU *menu )
 void InitBattleMenu( MENU *menu )
 {
 	MENUITEM *item;
+
+	EternityMode = false;
 
 	for ( item = menu->Item; item->x >= 0; item++ )
 	{
@@ -16170,7 +16313,7 @@ bool ProcessText( int Key )
 	default:
 		if ( Key )
 		{
-			char * c = key_char( Key );
+			const char * c = key_char( Key );
 			if ( c && strlen(c) == 1)
 				TextType( (TEXT *)(TextItem->Variable), *c );
 		}
@@ -16715,7 +16858,7 @@ bool ProcessWeaponOrder ( int Key )
 					// if no weapons in unused list...
 					if (Num_Unused_Weapons == 0)
 						Num_Unused_Weapons++;
-						redraw = true;
+					redraw = true;
 				}else
 				{
 					// swap current weapon with one below...
@@ -16765,7 +16908,7 @@ bool ProcessWeaponOrder ( int Key )
 					// if no weapons in used list...
 					if (Num_Unused_Weapons == MaxWeapons)
 						Num_Unused_Weapons--;
-						redraw = true;
+					redraw = true;
 				}else
 				{
 					// swap current weapon with one above...
@@ -17236,6 +17379,7 @@ void MenuProcess()
 
 			case MENUSTATE_Select:
 				ProcessSelect( Key );
+				// fall through
 
 			default:
 				MenuItemSelect(CurrentMenuItem);

@@ -134,6 +134,7 @@ bool CheckEnemyPolyCol( u_int16_t Group, float Distance, VECTOR * ImpactPoint,
 ===================================================================*/
 bool MCload( char * Filename , MCLOADHEADER * MCloadheader )
 {
+	(void) Filename; (void) MCloadheader;
 #ifdef POLYGONAL_COLLISIONS
 	long			File_Size;
 	long			Read_Size;
@@ -1368,6 +1369,7 @@ bool OneGroupPolyCol( MCLOADHEADER * MCloadheaderp ,MLOADHEADER * Mloadheader , 
 					 VECTOR * ImpactPoint , NORMAL  * FaceNormal , VECTOR * Pos_New, bool BGCol, BGOBJECT ** BGColObject )
 #ifdef BSP_ONLY
 {
+	(void) Mloadheader;
 #ifdef POLYGONAL_COLLISIONS
 	MCFACE	*	FacePnt;
 	int			num_faces;
@@ -1802,6 +1804,7 @@ bool OneGroupPortalCol( MLOADHEADER * Mloadheader , u_int16_t group ,
 						int collisionhint )
 #ifdef BSP_ONLY
 {
+	(void) Mloadheader; (void) collisionhint;
 	float		Distance = 0.0f;
 	u_int16_t		flag = 0;	
 	bool		res;
@@ -2194,6 +2197,7 @@ bool CheckRestartPointCol( u_int16_t Group, float Distance, VECTOR * ImpactPoint
 bool CheckEnemyPolyCol( u_int16_t Group, float Distance, VECTOR * ImpactPoint,
 					  int collided, VECTOR * New_Pos, NORMAL * FaceNormal, BGOBJECT ** BGObject )
 {
+	(void) BGObject;
 	float			D;
 	VECTOR			Dn;
 	float			C;
@@ -2300,7 +2304,6 @@ void CollideBGOChildren( COMP_OBJ * Children, int16_t NumChildren )
 	VECTOR					NewDir;
 	VECTOR					NewEnd;
 	ANI_ZONES			*	ZonesPtr;
-	ANI_ZONE_SPHERE		*	AniZoneSpherePtr;
 	ANI_ZONE_BOX		*	AniZoneBoxPtr;
 	ANI_ZONE_POLYGONAL	*	AniZonePolyPtr;
 	VECTOR					IntPoint;
@@ -2331,7 +2334,6 @@ void CollideBGOChildren( COMP_OBJ * Children, int16_t NumChildren )
 					switch( ZonesPtr->Type )
 					{
 						case ZONE_Sphere:
-							AniZoneSpherePtr = (ANI_ZONE_SPHERE *) ZonesPtr->Data;
 							break;
 	
 						case ZONE_Box:
@@ -2614,7 +2616,6 @@ void CollideBGOToCompObjChildren( COMP_OBJ * Children, int16_t NumChildren )
 	VECTOR					NewDir;
 	VECTOR					NewEnd;
 	ANI_ZONES			*	ZonesPtr;
-	ANI_ZONE_SPHERE		*	AniZoneSpherePtr;
 	ANI_ZONE_BOX		*	AniZoneBoxPtr;
 	ANI_ZONE_POLYGONAL	*	AniZonePolyPtr;
 	VECTOR					IntPoint;
@@ -2667,7 +2668,6 @@ void CollideBGOToCompObjChildren( COMP_OBJ * Children, int16_t NumChildren )
 					switch( ZonesPtr->Type )
 					{
 						case ZONE_Sphere:
-							AniZoneSpherePtr = (ANI_ZONE_SPHERE *) ZonesPtr->Data;
 							break;
 	
 						case ZONE_Box:
@@ -3105,15 +3105,15 @@ bool ObjectCollide( OBJECT *Obj, VECTOR *Move_Off, float radius, BGOBJECT **BGOb
 		} start, end;
 	} FeelerOffset[ MAX_FEELER_RAYS ] =
 	{
-		{ 0.0F, 0.0F,  0.0F, 0.0F },
-		{ 0.0F, 0.0F,  1.0F, 1.0F },
-		{ 0.0F, 0.0F,  1.0F,-1.0F },
-		{ 0.0F, 0.0F, -1.0F,-1.0F },
-		{ 0.0F, 0.0F, -1.0F, 1.0F },
-		{ 0.0F, 1.0F,  0.0F,-1.0F },
-		{ 0.0F,-1.0F,  0.0F, 1.0F },
-		{ 1.0F, 0.0F, -1.0F, 0.0F },
-		{-1.0F, 0.0F,  1.0F, 0.0F },
+		{ { 0.0F, 0.0F }, { 0.0F, 0.0F } },
+		{ { 0.0F, 0.0F }, { 1.0F, 1.0F } },
+		{ { 0.0F, 0.0F }, { 1.0F, -1.0F } },
+		{ { 0.0F, 0.0F }, { -1.0F, -1.0F } },
+		{ { 0.0F, 0.0F }, { -1.0F, 1.0F } },
+		{ { 0.0F, 1.0F }, { 0.0F, -1.0F } },
+		{ { 0.0F, -1.0F }, { 0.0F, 1.0F } },
+		{ { 1.0F, 0.0F }, { -1.0F, 0.0F } },
+		{ { -1.0F, 0.0F }, { 1.0F, 0.0F } },
 	};
 	VECTOR FeelerImpactPoint;
 	u_int16_t FeelerImpactGroup;
@@ -3133,7 +3133,6 @@ bool ObjectCollide( OBJECT *Obj, VECTOR *Move_Off, float radius, BGOBJECT **BGOb
 	VECTOR FeelerStart;
 	u_int16_t FeelerGroup;
 	NORMAL ImpactNormal;
-	float ImpactPlane;
 	float FeelerLength = FEELER_LENGTH_TO_RADIUS_RATIO * radius;
 	VECTOR StartPos;
 	VECTOR Pos_New; ZERO_STACK_MEM(Pos_New);
@@ -3213,7 +3212,6 @@ bool ObjectCollide( OBJECT *Obj, VECTOR *Move_Off, float radius, BGOBJECT **BGOb
 				ImpactDist = FeelerImpactDist;
 				ImpactPoint = FeelerImpactPoint;
 				ImpactNormal = FeelerFaceNormal;
-				ImpactPlane = FeelerPlane;
 				Pos_New = FeelerPos_New;
 				if( BGObject )
 					*BGObject = FeelerBGObject;
@@ -3338,15 +3336,15 @@ bool ObjectCollideOnly( OBJECT *Obj, VECTOR *Move_Off, float radius, VECTOR *Tar
 		} start, end;
 	} FeelerOffset[ MAX_FEELER_RAYS ] =
 	{
-		{ 0.0F, 0.0F,  0.0F, 0.0F },
-		{ 0.0F, 0.0F,  1.0F, 1.0F },
-		{ 0.0F, 0.0F,  1.0F,-1.0F },
-		{ 0.0F, 0.0F, -1.0F,-1.0F },
-		{ 0.0F, 0.0F, -1.0F, 1.0F },
-		{ 0.0F, 1.0F,  0.0F,-1.0F },
-		{ 0.0F,-1.0F,  0.0F, 1.0F },
-		{ 1.0F, 0.0F, -1.0F, 0.0F },
-		{-1.0F, 0.0F,  1.0F, 0.0F },
+		{ { 0.0F, 0.0F }, { 0.0F, 0.0F } },
+		{ { 0.0F, 0.0F }, { 1.0F, 1.0F } },
+		{ { 0.0F, 0.0F }, { 1.0F, -1.0F } },
+		{ { 0.0F, 0.0F }, { -1.0F, -1.0F } },
+		{ { 0.0F, 0.0F }, { -1.0F, 1.0F } },
+		{ { 0.0F, 1.0F }, { 0.0F, -1.0F } },
+		{ { 0.0F, -1.0F }, { 0.0F, 1.0F } },
+		{ { 1.0F, 0.0F }, { -1.0F, 0.0F } },
+		{ { -1.0F, 0.0F }, { 1.0F, 0.0F } },
 	};
 	VECTOR FeelerImpactPoint;
 	u_int16_t FeelerImpactGroup;
@@ -3363,8 +3361,6 @@ bool ObjectCollideOnly( OBJECT *Obj, VECTOR *Move_Off, float radius, VECTOR *Tar
 	float Num, Div;
 	VECTOR FeelerStart;
 	u_int16_t FeelerGroup;
-	NORMAL ImpactNormal;
-	float ImpactPlane;
 	float FeelerLength = FEELER_LENGTH_TO_RADIUS_RATIO * radius;
 	VECTOR StartPos;
 	VECTOR Pos_New; ZERO_STACK_MEM(Pos_New);
@@ -3443,8 +3439,6 @@ bool ObjectCollideOnly( OBJECT *Obj, VECTOR *Move_Off, float radius, VECTOR *Tar
 				FeelerPos_New.z = FeelerEndPoint.z + FeelerFaceNormal.nz * FeelerDist;
 				ImpactDist = FeelerImpactDist;
 				ImpactPoint = FeelerImpactPoint;
-				ImpactNormal = FeelerFaceNormal;
-				ImpactPlane = FeelerPlane;
 				Pos_New = FeelerPos_New;
 				if( BGObject )
 					*BGObject = FeelerBGObject;
@@ -3487,11 +3481,11 @@ bool QCollide( VECTOR *Start_Pos, u_int16_t Start_Group, VECTOR *Move_Off, float
 		} start, end;
 	} FeelerOffset[ MAX_QFEELER_RAYS ] =
 	{
-		{ 0.0F, 0.0F,  0.0F, 0.0F },
-		{ 0.0F, 0.0F,  1.0F, 1.0F },
-		{ 0.0F, 0.0F,  1.0F,-1.0F },
-		{ 0.0F, 0.0F, -1.0F,-1.0F },
-		{ 0.0F, 0.0F, -1.0F, 1.0F },
+		{ { 0.0F, 0.0F }, { 0.0F, 0.0F } },
+		{ { 0.0F, 0.0F }, { 1.0F, 1.0F } },
+		{ { 0.0F, 0.0F }, { 1.0F, -1.0F } },
+		{ { 0.0F, 0.0F }, { -1.0F, -1.0F } },
+		{ { 0.0F, 0.0F }, { -1.0F, 1.0F } },
 	};
 	VECTOR FeelerImpactPoint;
 	u_int16_t FeelerImpactGroup;

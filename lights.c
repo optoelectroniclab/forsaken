@@ -181,6 +181,7 @@ void	KillUsedXLight( u_int16_t light )
 ===================================================================*/
 bool	ProcessXLights( MLOADHEADER * Mloadheader )
 {
+	(void) Mloadheader;
 	u_int16_t	light;
 	u_int16_t	oldlight;
 

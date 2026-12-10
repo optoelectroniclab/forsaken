@@ -192,8 +192,8 @@ u_int16_t	FirstPrimBullFree;
 float	PrimaryFireDelay = 0.0F;
 float	OrbitFireDelay = 0.0F;
 float	LaserDiameter = ( 40.0F * GLOBAL_SCALE );
-int8_t	PowerString[ 20 ];
-int8_t	LaserString[ 20 ];
+char	PowerString[ 20 ];
+char	LaserString[ 20 ];
 float	PyroliteAmmo = 0.0F;	//MAXPYROLITEAMMO;
 float	SussGunAmmo = 0.0F;		//MAXSUSSGUNAMMO;
 float	GeneralAmmo = MAXGENERALAMMO;
@@ -216,7 +216,7 @@ int32_t	MyColPerspective;
 bool	GodModeOnceOnly = true;
 bool	PyroLightFlag = true;
 
-int8_t	*	DebugPrimStrings[] = {
+char	*	DebugPrimStrings[] = {
 
 			"Pulsar",
 			"Trojax",
@@ -923,8 +923,6 @@ static int16_t	OnceOnlyFlag = 0;
 	float	Old_PowerLevel;
 	float	Freq;
 	u_int16_t	Model;
-	int		firing;
-	float	fb_power;
 
 	float	Speed;
 
@@ -939,8 +937,6 @@ static int16_t	OnceOnlyFlag = 0;
 		GodModeOnceOnly = false;
 	}
 
-	firing = 0;
-	fb_power = 0.0F;
 
 	if( !GodMode )
 	{
@@ -1107,14 +1103,6 @@ static int16_t	OnceOnlyFlag = 0;
 		LaserTemperature -= ( framelag * 0.5F );
 		if( LaserTemperature < 0.0F ) LaserTemperature = 0.0F;
 		if( LaserTemperature < 30.0F ) LaserOverheated = 0;
-	}
-
-	if ( control.fire_primary && Ships[ WhoIAm ].Primary != TROJAX )
-	{
-		if ( ( Ships[ WhoIAm ].Primary == SUSS_GUN && SussGunAmmo > 0 ) ||
-			 ( Ships[ WhoIAm ].Primary == PYROLITE_RIFLE && PyroliteAmmo > 0 ) ||
-			 ( GeneralAmmo > 0 && ( Ships[ WhoIAm ].Primary != LASER || !LaserOverheated ) ) )
-			 firing = 1;
 	}
 
 	if( ( Ships[ WhoIAm ].NumMultiples ) )
@@ -1327,7 +1315,6 @@ static int16_t	OnceOnlyFlag = 0;
 															Ships[ WhoIAm ].Object.Group, &Ships[ WhoIAm ].Object.Pos, &Pos, &Dir, &UpVector,
 															Ships[ WhoIAm ].Object.PowerLevel, PowerLevel, false );
 			
-											firing = 1;
 
 											recoil.x = 0.0F;
 											recoil.y = 0.0F;
@@ -1551,8 +1538,6 @@ static int16_t	OnceOnlyFlag = 0;
 														Ships[ WhoIAm ].Object.Group, &Ships[ WhoIAm ].Object.Pos, &Pos, &Dir, &UpVector,
 														Ships[ WhoIAm ].Object.PowerLevel, PowerLevel, false );
 
-										firing = 1;
-										fb_power = PowerLevel / MAX_TROJAX_POWER_LEVEL;
 
 										recoil.x = 0.0F;
 										recoil.y = 0.0F;
@@ -3286,6 +3271,7 @@ void CreateNmeTrojaxExplosion( VECTOR * Pos, VECTOR * Dir, u_int16_t FmPoly, int
 ===================================================================*/
 void CreatePulsarExplosion( VECTOR * Pos, VECTOR * Dir, u_int16_t Group )
 {
+	(void) Dir;
 	u_int16_t	fmpoly;
 
 	if( IsGroupVisible[ Group ] )
@@ -3330,6 +3316,7 @@ void CreatePulsarExplosion( VECTOR * Pos, VECTOR * Dir, u_int16_t Group )
 ===================================================================*/
 void CreateNmePulsarExplosion( VECTOR * Pos, VECTOR * Dir, u_int16_t Group )
 {
+	(void) Dir;
 	u_int16_t	fmpoly;
 
 	if( IsGroupVisible[ Group ] )
@@ -3497,6 +3484,7 @@ void CreateNewExplosion( VECTOR * Pos, VECTOR * Dir, u_int16_t Group )
 ===================================================================*/
 void CreateShrapnelExplosion( VECTOR * Pos, VECTOR * Dir, u_int16_t Group )
 {
+	(void) Dir;
 	u_int16_t	fmpoly;
 
 	if( IsGroupVisible[ Group ] )
@@ -3541,6 +3529,7 @@ void CreateShrapnelExplosion( VECTOR * Pos, VECTOR * Dir, u_int16_t Group )
 ===================================================================*/
 void CreateNmeShrapnelExplosion( VECTOR * Pos, VECTOR * Dir, u_int16_t Group )
 {
+	(void) Dir;
 	u_int16_t	fmpoly;
 
 	if( IsGroupVisible[ Group ] )
@@ -5752,6 +5741,7 @@ void CreateSteam( VECTOR * Pos, VECTOR * Dir, u_int16_t Group )
 ===================================================================*/
 void CreateLaserPulse( u_int16_t i, float Distance, VECTOR * Dir, u_int16_t Group, u_int16_t EndGroup )
 {
+	(void) Group;
 	u_int16_t	poly;
 	u_int16_t	light;
 	u_int16_t	fmpoly;
@@ -5934,6 +5924,7 @@ void CreateLaserPulse( u_int16_t i, float Distance, VECTOR * Dir, u_int16_t Grou
 ===================================================================*/
 void CreateNmeLaserPulse( u_int16_t i, float Distance, VECTOR * Dir, u_int16_t Group, u_int16_t EndGroup )
 {
+	(void) Group;
 	u_int16_t	poly;
 	u_int16_t	light;
 	u_int16_t	fmpoly;
@@ -6116,6 +6107,7 @@ void CreateNmeLaserPulse( u_int16_t i, float Distance, VECTOR * Dir, u_int16_t G
 ===================================================================*/
 void CreateNmePowerLaserPulse( u_int16_t i, float Distance, VECTOR * Dir, u_int16_t Group, u_int16_t EndGroup )
 {
+	(void) Group;
 	u_int16_t	poly;
 	u_int16_t	light;
 	VECTOR	LeftVector;
@@ -6248,6 +6240,7 @@ void CreateNmePowerLaserPulse( u_int16_t i, float Distance, VECTOR * Dir, u_int1
 ===================================================================*/
 void CreateNmeLightningPulse( u_int16_t i, float Distance, VECTOR * Dir, u_int16_t Group, u_int16_t EndGroup )
 {
+	(void) Group;
 	u_int16_t	fmpoly;
 	u_int16_t	poly;
 	u_int16_t	nextpoly;
@@ -6705,6 +6698,7 @@ void DispPowerLevel( void )
 void CreateShieldEffect( VECTOR * Pos, VECTOR * IntPos, VECTOR * IntPos2, u_int16_t ShipHit, int16_t Num,
 						  u_int8_t Red, u_int8_t Green, u_int8_t Blue )
 {
+	(void) IntPos2;
 	int16_t	Count;
 	u_int16_t  Poly;
 	float	Step;
@@ -7702,7 +7696,7 @@ void GivemeAllWeapons( void )
 {
 	int16_t	Count;
 
-	if( ( WhoIAm < 0 ) || ( WhoIAm >= ( MAX_PLAYERS + 1 ) ) ) return;
+	if( WhoIAm >= ( MAX_PLAYERS + 1 ) ) return;
 
 	for( Count = 0; Count < MAXPRIMARYWEAPONS; Count++ ) GodModeCopyOfWeaponsGot[ Count ] = PrimaryWeaponsGot[ Count ];
 	for( Count = 0; Count < MAXSECONDARYWEAPONS; Count++ )
@@ -7759,7 +7753,7 @@ void LoseAllWeapons( void )
 
 	LoseSuperNashram();
 
-	if( ( WhoIAm < 0 ) || ( WhoIAm >= ( MAX_PLAYERS + 1 ) ) ) return;
+	if( WhoIAm >= ( MAX_PLAYERS + 1 ) ) return;
 
 	for( Count = 0; Count < MAXPRIMARYWEAPONS; Count++ ) PrimaryWeaponsGot[ Count ] = GodModeCopyOfWeaponsGot[ Count ];
 	for( Count = 0; Count < MAXSECONDARYWEAPONS; Count++ )
@@ -8350,6 +8344,7 @@ void ChangeOrbitPulsarDir( u_int16_t i, VECTOR * Dir )
 ===================================================================*/
 void ReflectLaser( u_int16_t i, VECTOR * Dir )
 {
+	(void) i; (void) Dir;
 }
 
 /*===================================================================
@@ -8361,7 +8356,7 @@ void GivemeSuperNashram( void )
 {
 	int16_t	Count;
 
-	if( ( WhoIAm < 0 ) || ( WhoIAm >= ( MAX_PLAYERS + 1 ) ) ) return;
+	if( WhoIAm >= ( MAX_PLAYERS + 1 ) ) return;
 
 	CopyOfPowerLevel = Ships[ WhoIAm ].Object.PowerLevel;
 	CopyOfGeneralAmmo = GeneralAmmo;
@@ -8399,7 +8394,7 @@ void LoseSuperNashram( void )
 {
 	int16_t	Count;
 
-	if( ( WhoIAm < 0 ) || ( WhoIAm >= ( MAX_PLAYERS + 1 ) ) ) return;
+	if( WhoIAm >= ( MAX_PLAYERS + 1 ) ) return;
 
 	for( Count = 0; Count < MAXMULTIPLES; Count++ ) Ships[ WhoIAm ].OrbAmmo[ Count ] = CopyOfOrbAmmo[ Count ];
 
@@ -8430,7 +8425,7 @@ void HostGivemeSuperNashram( u_int16_t Player )
 {
 	int16_t	Count;
 
-	if( ( Player < 0 ) || ( Player >= ( MAX_PLAYERS + 1 ) ) ) return;
+	if( Player >= ( MAX_PLAYERS + 1 ) ) return;
 
 	Host_CopyOfPowerLevel[ Player ] = Host_PowerLevel[ Player ];
 	Host_CopyOfGeneralAmmo[ Player ] = Host_GeneralAmmo[ Player ];
@@ -8474,7 +8469,7 @@ void HostLoseSuperNashram( u_int16_t Player )
 {
 	int16_t	Count;
 
-	if( ( Player < 0 ) || ( Player >= ( MAX_PLAYERS + 1 ) ) ) return;
+	if( Player >= ( MAX_PLAYERS + 1 ) ) return;
 
 	for( Count = 0; Count < MAXMULTIPLES; Count++ )
 	{
@@ -8777,7 +8772,6 @@ void CreatePowerLaserSparks( VECTOR * Pos, VECTOR * Dir, u_int16_t Group, u_int8
 ===================================================================*/
 void GetLaserLocalVector( u_int16_t i, VECTOR * LocalVector )
 {
-	PVSPOTFX	*	SpotFXPtr;
 	GUNOBJECT	*	GunPtr;		// the first gun...
 
 	switch( PrimBulls[i].Weapon )
@@ -8810,11 +8804,9 @@ void GetLaserLocalVector( u_int16_t i, VECTOR * LocalVector )
 				case OWNER_MODELSPOTFX:
 					if( ModelNames[ Models[ PrimBulls[i].Owner ].ModelNum ].DoIMorph )
 					{
-						SpotFXPtr = ( MxaModelHeaders[ Models[ PrimBulls[i].Owner ].ModelNum ].SpotFX + PrimBulls[i].SpotFX );
 					}
 					else
 					{
-						SpotFXPtr = ( ModelHeaders[ Models[ PrimBulls[i].Owner ].ModelNum ].SpotFX + PrimBulls[i].SpotFX );
 					}
 
 					ApplyMatrix( &Models[ PrimBulls[i].Owner ].InvMat, &PrimBulls[i].Dir, LocalVector );

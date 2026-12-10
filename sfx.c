@@ -1415,7 +1415,7 @@ void GetFullBikeSfxPath( char *fullpath, int sfxnum, int variant, int total_vari
 	{
 		GetSfxPath( sfxnum , fullpath );
 		strcat( fullpath, filename );
-		sprintf( numstr, "%02d", variant + 1 );	// file convention states that variant sounds start at 01.
+		snprintf( numstr, sizeof( numstr ), "%02d", variant + 1 );	// file convention states that variant sounds start at 01.
 		strcat( fullpath, numstr );
 		strcat( fullpath, ".wav" );
 	}
@@ -1450,7 +1450,7 @@ void GetFullBikeCompSfxPath( char *fullpath, int sfxnum, int variant, int total_
 		// create filename with num extension
 		GetSfxPath( sfxnum, fullpath );
 		strcat( fullpath, filename );
-		sprintf( numstr, "%02d", variant + 1 );	// file convention states that variant sounds start at 01.
+		snprintf( numstr, sizeof( numstr ), "%02d", variant + 1 );	// file convention states that variant sounds start at 01.
 		strcat( fullpath, numstr );
 		strcat( fullpath, ".wav" );
 	}
@@ -1484,7 +1484,7 @@ void GetFullSfxPath( char *fullpath, int sfxnum, int variant, int total_variants
 		// create filename with num extension
 		GetSfxPath( sfxnum , fullpath );
 		strcat( fullpath, filename );
-		sprintf( numstr, "%02d", variant + 1 );	// file convention states that variant sounds start at 01.
+		snprintf( numstr, sizeof( numstr ), "%02d", variant + 1 );	// file convention states that variant sounds start at 01.
 		strcat( fullpath, numstr );
 		strcat( fullpath, ".wav" );
 	}
@@ -1749,8 +1749,7 @@ void PreProcessSfx( void )
 
 void RequestMainSfx( void )
 {
-	u_int16_t i, current;
-	current = 0;
+	u_int16_t	i;
 	for ( i = 0; i < MAX_SFX; i++ )
 	{
 		if( (!( Sfx_Filenames[ i ].Flags & SFX_Title )) || (Sfx_Filenames[ i ].Flags & SFX_InGame) )
@@ -1782,7 +1781,6 @@ void RequestTitleSfx( void )
 bool InitializeSound( int flags )
 {
 	int i;
-	u_int16_t Num_Sfx = 0;
 
 	// check sound is not already initialised
 	if ( bSoundEnabled )
@@ -1806,7 +1804,6 @@ bool InitializeSound( int flags )
 
 	PreInitSfx();
 
-	Num_Sfx = 0;
 
 	PreProcessSfx();
 
@@ -1852,6 +1849,7 @@ bool InitializeSound( int flags )
 ===================================================================*/
 void DestroySound( int flags )
 {
+	(void) flags;
 	int i, j;
 
 	DebugPrintf("DestroySound\n");
@@ -2399,6 +2397,7 @@ void SetPannedSourceParams( void* sound_source, VECTOR *SfxPos, float Freq, VECT
 
 void SetSoundLevels( int *dummy )
 {
+	(void) dummy;
 	GlobalSoundAttenuation = SfxSlider.value / ( SfxSlider.max / GLOBAL_MAX_SFX );
 }
 
@@ -2475,6 +2474,7 @@ void CheckSBufferList( void )
 
 int InitLoopingSfx( int16_t Sfx, int variant, u_int16_t *Group, VECTOR *SfxPos, float Freq, float Volume, int type, int SfxHolderIndex, u_int16_t Effects, u_int32_t uid )
 {
+	(void) SfxHolderIndex;
 	int index, i;
 
 	if ( !bSoundEnabled )
@@ -2525,9 +2525,7 @@ int InitLoopingSfx( int16_t Sfx, int variant, u_int16_t *Group, VECTOR *SfxPos, 
 
 void StopLoopingSfx( int index )
 {
-	int flags;
 
-	flags = Sfx_Filenames[ SpotSfxList[ index ].sfxindex ].Flags;
 /*
 	if ( flags & SFX_LevelSpec )
 		flags = LevelSpecificEffects[ Sfx_Filenames[ SpotSfxList[ index ].sfxindex ].SfxLookup ].flags;
@@ -2656,7 +2654,7 @@ void PrintLoopingSfxDebug( void )
 void ProcessLoopingSfx( void )
 {
 	float	Modify = 0.0f, Distance = 0.0f, MaxDistance = 0.0f;
-	int i=0, flags=0;
+	int i=0;
 	long Volume = 0;
 	bool InRange = false;
 	VECTOR Temp = {0.0f,0.0f,0.0f};
@@ -2675,7 +2673,6 @@ void ProcessLoopingSfx( void )
 		if ( !SpotSfxList[ i ].used )
 			continue;
 
-		flags = Sfx_Filenames[ SpotSfxList[ i ].sfxindex ].Flags;
 /*
 		if ( flags & SFX_LevelSpec )
 			flags = LevelSpecificEffects[ Sfx_Filenames[ SpotSfxList[ i ].sfxindex ].SfxLookup ].flags;
@@ -2880,7 +2877,7 @@ void PlaySpecificBikerSpeech( int16_t sfx, u_int16_t Group, VECTOR *SfxPos, floa
 
 	if ( variant != -1 )
 	{
-		sprintf( numstr, "%02d", variant + 1 );	// file convention states that variant sounds start at 01.
+		snprintf( numstr, sizeof( numstr ), "%02d", variant + 1 );	// file convention states that variant sounds start at 01.
 		strcat( last_slash, numstr );
 	}else
 	{
@@ -2888,7 +2885,7 @@ void PlaySpecificBikerSpeech( int16_t sfx, u_int16_t Group, VECTOR *SfxPos, floa
 		{
 			CurrentTauntVariant = (char)Random_Range( BikeSpeechVariants[ sfx - SFX_BIKER_START ][ biker ] );
 
-			sprintf( numstr, "%02d", CurrentTauntVariant + 1 );	// file convention states that variant sounds start at 01.
+			snprintf( numstr, sizeof( numstr ), "%02d", CurrentTauntVariant + 1 );	// file convention states that variant sounds start at 01.
 			strcat( TauntPath, numstr );
 		}
 	}

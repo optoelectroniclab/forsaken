@@ -74,7 +74,7 @@ static char* address_to_str( ENetAddress * address )
 	char temp[INET_ADDRSTRLEN+10] = "";
 	static char ip[INET_ADDRSTRLEN+10] = "";
 	enet_address_get_host_ip( address, temp, INET_ADDRSTRLEN );
-	sprintf( ip, "%s:%d", temp, address->port );
+	snprintf( ip, sizeof( ip ), "%s:%d", temp, address->port );
 	return ip;
 }
 
@@ -182,13 +182,15 @@ static ENetPeer * find_peer_by_id( peer_id_t id )
 
 static peer_id_t find_free_id( void )
 {
-	peer_id_t id;
+	// search all ids once, starting after the last one handed out and wrapping
+	// around (the old byte loop wrapped by overflow and never ended when all
+	// ids were in use)
+	const int range = HIGHEST_ID - LOWEST_ID + 1;
 	static peer_id_t last = LOWEST_ID;
-	if( last == HIGHEST_ID )
-		last = LOWEST_ID;
-	last++;
-	for( id = last; id <= HIGHEST_ID; id++ )
+	int n;
+	for( n = 1; n <= range; n++ )
 	{
+		peer_id_t id = (peer_id_t)( LOWEST_ID + ( last - LOWEST_ID + n ) % range );
 		if( id != my_id && ! find_peer_by_id( id ) )
 		{
 			last = id;
@@ -761,7 +763,7 @@ static void new_connection( ENetPeer * peer )
 
 static void lost_connection( ENetPeer * peer, enet_uint32 data )
 {
-	char* reason = &data;
+	char* reason = (char*) &data;
 	network_peer_data_t * peer_data = peer->data;
 
 	// print debug info
@@ -986,7 +988,7 @@ static void peer_connected_to( ENetPeer * peer, peer_id_t id )
 		DebugPrintf("network security: failed to find joiner by id %d\n", id);
 		return;
 	}
-	if( joiner->state == PLAYING )
+	if( PEER_STATE( joiner ) == PLAYING )
 	{
 		network_peer_data_t * peer_data = peer->data;
 		DebugPrintf("network security: player %d @ %s sent us a succesfully-connected-to-new-player message for player %d but player %d is already in the game!\n",
@@ -1488,6 +1490,8 @@ void network_pump()
 			break;
 		case ENET_EVENT_TYPE_RECEIVE:
 			new_packet( &event );
+			break;
+		default:
 			break;
 		}
 	}

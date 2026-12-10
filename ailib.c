@@ -396,7 +396,6 @@ bool AI_ClearLOSNonZeroNonObject( VECTOR * SPos, u_int16_t Group , VECTOR * Pos 
 ===================================================================*/
 void AI_GetDistToNearestTarget( register ENEMY * Enemy )
 {
-	register u_int16_t	group = Enemy->Object.Group;
 	OBJECT * TObject;
 	   
 	// Initialise
@@ -417,7 +416,7 @@ void AI_GetDistToNearestTarget( register ENEMY * Enemy )
 	{
 	    AI_GetNearestSHIPTargetInAnyGROUP();
 	   
-		if ( TObject = (OBJECT*) Tinfo->TObject )
+		if ( ( TObject = (OBJECT*) Tinfo->TObject ) )
 		{
 			Enemy->LastDistance	= Tinfo->Nearest + SoundInfo[Enemy->Object.Group][TObject->Group];
 			//See if target is within think range....

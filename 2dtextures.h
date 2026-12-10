@@ -48,7 +48,7 @@ typedef struct BIT_INFO {
 typedef struct FRAME_INFO {
 
 	int16_t			Num_Frames;
-	int8_t		*	File_Addr;
+	char		*	File_Addr;
 	BOX_INFO	*	Box_Info;
 	OFF_INFO	*	Off_Info;
 	BIT_INFO	*	Bit_Info;
@@ -61,7 +61,7 @@ typedef struct FRAME_INFO {
 
 typedef struct OFF_FILES {
 
-	int8_t		*	Filename;
+	char		*	Filename;
 	FRAME_INFO	**	InfoPtrAddr;
 	bool			LoadEnable;
 	bool			Scale;
@@ -73,14 +73,14 @@ typedef struct OFF_FILES {
 /*===================================================================
 	Prototypes
 ===================================================================*/
-FRAME_INFO * Load_Off_File( int8_t * Filename, bool Scale, int LoadTPages, int16_t *last_tpage, int16_t xsize, int16_t ysize, bool placeholder );
+FRAME_INFO * Load_Off_File( char * Filename, bool Scale, int LoadTPages, int16_t *last_tpage, int16_t xsize, int16_t ysize, bool placeholder );
 bool Load_All_Off_Files( OFF_FILES * FileInfo );
 void Free_All_Off_Files( OFF_FILES * FileInfo );
 int16_t GetTPage( FRAME_INFO * FrameInfo, int16_t Frame );
 int16_t Get_Frm_Info_Index( FRAME_INFO ** Frame_Info );
 FRAME_INFO ** Get_Frm_Info_Address( int16_t Index );
-void EnableOffFile( OFF_FILES * FileInfo, int8_t * Filename );
-void DisableOffFile( OFF_FILES * FileInfo, int8_t * Filename );
+void EnableOffFile( OFF_FILES * FileInfo, char * Filename );
+void DisableOffFile( OFF_FILES * FileInfo, char * Filename );
 void EnableRelevantOffFiles( OFF_FILES * FileInfo );
 
 #endif

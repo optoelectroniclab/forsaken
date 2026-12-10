@@ -92,7 +92,7 @@ bool PreWaterLoad( char * Filename )
 	int i;
 	u_int32_t	MagicNumber;
 	u_int32_t	VersionNumber;
-	int8_t		TempFilename[ 256 ];
+	char		TempFilename[ 256 ];
 
 	for( i = 0 ; i < MAXGROUPS ; i++ )
 	{
@@ -353,7 +353,6 @@ bool InitWaterObject(WATEROBJECT * WO)
 	WORD			*lpIndices = NULL;
 	int			i;
 	int ntris = 0;
-	int vertsCount = 0;
 
 	WO->num_of_verts = WO->XVerts * WO->YVerts;
 	WO->Verts = (float*) calloc(  WO->num_of_verts , sizeof(float) );
@@ -405,7 +404,6 @@ bool InitWaterObject(WATEROBJECT * WO)
 			
 			lpLVERTEX++;
 
-			vertsCount++;
 		}
 	}
 

@@ -1022,3 +1022,313 @@ float ReturnClosestNode( VECTOR * Pos, VECTOR * NearestNodePos, u_int16_t * Grou
 
 
 
+
+
+/*===================================================================
+	Procedure	:		Find the solid ( floor ) position below a node,
+				:		same as Nodeload does for nodes from a .NOD file
+	Input		:		NODE * NodePnt
+	Output		:		Nothing
+===================================================================*/
+static void NodeSetSolidPos( NODE * NodePnt )
+{
+	u_int16_t	TempGroup;
+	NORMAL		TempNormal;
+	VECTOR		TempPos_New;
+	VECTOR		Move_Off = { 0.0F , -MaxColDistance , 0.0F };
+
+	NodePnt->SolidPos = NodePnt->Pos;
+	if(	BackgroundCollide( &MCloadheadert0, &Mloadheader, &NodePnt->Pos, NodePnt->Group, &Move_Off,
+		&NodePnt->SolidPos , &TempGroup, &TempNormal, &TempPos_New, false, NULL ) )
+	{
+		NodePnt->SolidPos.y += 75.0F;
+	}
+	else
+	{
+		NodePnt->SolidPos = NodePnt->Pos;
+	}
+}
+
+/*===================================================================
+	Procedure	:		Link two nodes both ways ( if both have room )
+	Input		:		NODE * A, NODE * B
+	Output		:		bool	true if linked
+===================================================================*/
+static bool NodeLinkPair( NODE * A, NODE * B )
+{
+	int i;
+
+	if( A == B ) return false;
+	if( ( A->NumOfLinks >= MAXLINKSPERNODE ) || ( B->NumOfLinks >= MAXLINKSPERNODE ) ) return false;
+	for( i = 0 ; i < A->NumOfLinks ; i++ )
+		if( A->NodeLink[ i ] == B ) return false;
+	A->NodeLink[ A->NumOfLinks++ ] = B;
+	B->NodeLink[ B->NumOfLinks++ ] = A;
+	return true;
+}
+
+typedef struct { int a, b; float d; } NODEPAIR;
+
+static int CompareNodePairs( const void * p1, const void * p2 )
+{
+	float d1 = ( (const NODEPAIR *) p1 )->d, d2 = ( (const NODEPAIR *) p2 )->d;
+	return ( d1 < d2 ) ? -1 : ( ( d1 > d2 ) ? 1 : 0 );
+}
+
+static int FindRoot( int * Parent, int i )
+{
+	while( Parent[ i ] != i )
+	{
+		Parent[ i ] = Parent[ Parent[ i ] ];
+		i = Parent[ i ];
+	}
+	return i;
+}
+
+/*===================================================================
+	Procedure	:		Join the separate pieces of a generated network:
+				:		cross-piece pairs in the same or connected groups,
+				:		shortest first ( Kruskal ), linked when there is a
+				:		plain line of sight ( narrow passages can fail the
+				:		radius test of the normal linking ).
+	Output		:		int number of links added
+===================================================================*/
+static int NodeJoinComponents( int n )
+{
+	int			i, j, k, Added = 0, NumPairs = 0, MaxPairs, Failed = 0;
+	int		*	Parent;
+	NODEPAIR *	Pairs;
+	NODE	*	A;
+	NODE	*	B;
+
+	Parent = (int*) malloc( n * sizeof(int) );
+	MaxPairs = n * ( n - 1 ) / 2;
+	Pairs = (NODEPAIR*) malloc( ( MaxPairs ? MaxPairs : 1 ) * sizeof(NODEPAIR) );
+	if( !Parent || !Pairs ) { free( Parent ); free( Pairs ); return 0; }
+
+	for( i = 0 ; i < n ; i++ ) Parent[ i ] = i;
+	for( i = 0 ; i < n ; i++ )
+	{
+		A = NodeNetworkHeader.FirstNode + i;
+		for( j = 0 ; j < A->NumOfLinks ; j++ )
+			Parent[ FindRoot( Parent, i ) ] = FindRoot( Parent, A->NodeLink[ j ]->NodeNum );
+	}
+
+	for( i = 0 ; i < n ; i++ )
+	{
+		A = NodeNetworkHeader.FirstNode + i;
+		for( j = i + 1 ; j < n ; j++ )
+		{
+			B = NodeNetworkHeader.FirstNode + j;
+			if( FindRoot( Parent, i ) == FindRoot( Parent, j ) ) continue;
+			if( ( A->Group != B->Group ) && !GroupsAreConnected( (u_int16_t) A->Group, (u_int16_t) B->Group ) ) continue;
+			Pairs[ NumPairs ].a = i;
+			Pairs[ NumPairs ].b = j;
+			Pairs[ NumPairs ].d = DistanceVector2Vector( &A->Pos, &B->Pos );
+			NumPairs++;
+		}
+	}
+	qsort( Pairs, NumPairs, sizeof(NODEPAIR), CompareNodePairs );
+
+	for( k = 0 ; k < NumPairs ; k++ )
+	{
+		i = Pairs[ k ].a;
+		j = Pairs[ k ].b;
+		if( FindRoot( Parent, i ) == FindRoot( Parent, j ) ) continue;
+		A = NodeNetworkHeader.FirstNode + i;
+		B = NodeNetworkHeader.FirstNode + j;
+		if( !AI_ClearLOS( &A->Pos, (u_int16_t) A->Group, &B->Pos ) )
+		{
+			if( Failed++ < 6 )
+				DebugPrintf( "NodeJoin: no line of sight %d ( %s ) -> %d ( %s ), distance %.0f\n", i, Mloadheader.Group[ A->Group ].name,
+					j, Mloadheader.Group[ B->Group ].name, Pairs[ k ].d );
+			continue;
+		}
+		if( !NodeLinkPair( A, B ) )
+		{
+			if( Failed++ < 6 )
+				DebugPrintf( "NodeJoin: no free link %d -> %d\n", i, j );
+			continue;
+		}
+		Parent[ FindRoot( Parent, i ) ] = FindRoot( Parent, j );
+		Added++;
+	}
+
+	free( Parent );
+	free( Pairs );
+	return Added;
+}
+
+/*===================================================================
+	Procedure	:		Generate a node network for a level without a
+				:		.NOD file ( e.g. multiplayer levels used by the
+				:		Eternity mode ).
+				:		Nodes are the given candidate points. Two nodes are
+				:		linked when they are in the same or connected groups,
+				:		closer than MaxLinkDist and a sphere of LinkRadius can
+				:		travel between them. The distance table is computed
+				:		with Floyd-Warshall instead of SetNetworkDistance.
+	Input		:		VECTOR * Pos, u_int16_t * Group : candidate points
+				:		int Num : number of candidates
+				:		float LinkRadius, float MaxLinkDist
+	Output		:		int number of nodes ( 0 = failed / nothing to do )
+===================================================================*/
+int NodeGenerate( VECTOR * Pos, u_int16_t * Group, int Num, float LinkRadius, float MaxLinkDist )
+{
+	int			i, j, k, n, Links = 0, Components = 0, Joined;
+	NODE	*	NodePnt;
+	NODE	*	Other;
+	int		*	Order;
+	float	*	Dist;
+	int		*	Stack;
+	int		*	Comp;
+	float		d, dik;
+
+	NodeRelease();
+	for( i = 0 ; i < MAXGROUPS ; i ++ )
+		NodeInGroup[i] = NULL;
+
+	if( Num <= 0 ) return 0;
+	if( Num >= MAXNODES ) Num = MAXNODES - 1;
+	n = Num;
+
+	NodeNetworkHeader.FirstNode = (NODE*) calloc( n, sizeof(NODE) );
+	NodeArray = (float*) malloc( n * n * sizeof(float) );
+	Order = (int*) malloc( n * sizeof(int) );
+	Dist = (float*) malloc( n * sizeof(float) );
+	Stack = (int*) malloc( n * sizeof(int) );
+	Comp = (int*) malloc( n * sizeof(int) );
+	if( !NodeNetworkHeader.FirstNode || !NodeArray || !Order || !Dist || !Stack || !Comp )
+	{
+		free( NodeNetworkHeader.FirstNode ); NodeNetworkHeader.FirstNode = NULL;
+		free( NodeArray ); NodeArray = NULL;
+		free( Order ); free( Dist ); free( Stack ); free( Comp );
+		Msg( "NodeGenerate() out of memory\n" );
+		return 0;
+	}
+	NodeNetworkHeader.NumOfNodes = n;
+
+	for( i = 0 ; i < n ; i++ )
+	{
+		NodePnt = NodeNetworkHeader.FirstNode + i;
+		NodePnt->NodeNum = (u_int16_t) i;
+		NodePnt->Group = (int16_t) Group[ i ];
+		NodePnt->Pos = Pos[ i ];
+		NodePnt->Radius = LinkRadius;
+		NodePnt->NetMask = 0xFFFFFFFF;
+		NodePnt->Flags = 0;
+		NodePnt->NumOfLinks = 0;
+		NodePnt->LegalGroup = true;
+		NodeSetSolidPos( NodePnt );
+		NodePnt->NextNodeInGroup = NodeInGroup[ NodePnt->Group ];
+		NodeInGroup[ NodePnt->Group ] = NodePnt;
+	}
+
+	// link every node to its nearest reachable neighbours ( nearest first )
+	for( i = 0 ; i < n ; i++ )
+	{
+		NodePnt = NodeNetworkHeader.FirstNode + i;
+		k = 0;
+		for( j = 0 ; j < n ; j++ )
+		{
+			if( j == i ) continue;
+			Other = NodeNetworkHeader.FirstNode + j;
+			if( ( Other->Group != NodePnt->Group ) &&
+				!GroupsAreConnected( (u_int16_t) NodePnt->Group, (u_int16_t) Other->Group ) ) continue;
+			d = DistanceVector2Vector( &NodePnt->Pos, &Other->Pos );
+			if( d > MaxLinkDist ) continue;
+			Dist[ j ] = d;
+			Order[ k++ ] = j;
+		}
+		// insertion sort by distance
+		for( j = 1 ; j < k ; j++ )
+		{
+			int v = Order[ j ], m = j;
+			while( ( m > 0 ) && ( Dist[ Order[ m - 1 ] ] > Dist[ v ] ) ) { Order[ m ] = Order[ m - 1 ]; m--; }
+			Order[ m ] = v;
+		}
+		for( j = 0 ; ( j < k ) && ( NodePnt->NumOfLinks < MAXLINKSPERNODE / 2 ) ; j++ )
+		{
+			Other = NodeNetworkHeader.FirstNode + Order[ j ];
+			if( !AI_ClearLOSNonZeroNonObject( &NodePnt->Pos, (u_int16_t) NodePnt->Group, &Other->Pos, LinkRadius ) ) continue;
+			if( NodeLinkPair( NodePnt, Other ) ) Links++;
+		}
+		// nothing fits through with radius: accept a plain line of sight to the nearest one
+		for( j = 0 ; ( j < k ) && ( NodePnt->NumOfLinks == 0 ) ; j++ )
+		{
+			Other = NodeNetworkHeader.FirstNode + Order[ j ];
+			if( AI_ClearLOS( &NodePnt->Pos, (u_int16_t) NodePnt->Group, &Other->Pos ) && NodeLinkPair( NodePnt, Other ) ) Links++;
+		}
+	}
+
+	Joined = NodeJoinComponents( n );
+	Links += Joined;
+
+	for( i = 0 ; i < n ; i++ )
+	{
+		NodePnt = NodeNetworkHeader.FirstNode + i;
+		if( NodePnt->NumOfLinks > 2 ) NodePnt->Flags |= NODE_DECISION;
+	}
+
+	// all pairs shortest path ( -1 = not connected, as in .NOD files )
+	for( i = 0 ; i < n * n ; i++ ) NodeArray[ i ] = -1.0F;
+	for( i = 0 ; i < n ; i++ )
+	{
+		NodePnt = NodeNetworkHeader.FirstNode + i;
+		NodeArray[ i * n + i ] = 0.0F;
+		for( j = 0 ; j < NodePnt->NumOfLinks ; j++ )
+			NodeArray[ i * n + NodePnt->NodeLink[ j ]->NodeNum ] = DistanceVector2Vector( &NodePnt->Pos, &NodePnt->NodeLink[ j ]->Pos );
+	}
+	for( k = 0 ; k < n ; k++ )
+	{
+		for( i = 0 ; i < n ; i++ )
+		{
+			dik = NodeArray[ i * n + k ];
+			if( dik < 0.0F ) continue;
+			for( j = 0 ; j < n ; j++ )
+			{
+				d = NodeArray[ k * n + j ];
+				if( d < 0.0F ) continue;
+				d += dik;
+				if( ( NodeArray[ i * n + j ] < 0.0F ) || ( d < NodeArray[ i * n + j ] ) )
+					NodeArray[ i * n + j ] = d;
+			}
+		}
+	}
+
+	// count connected components ( for the log only )
+	for( i = 0 ; i < n ; i++ ) Comp[ i ] = -1;
+	for( i = 0 ; i < n ; i++ )
+	{
+		int sp = 0;
+		if( Comp[ i ] >= 0 ) continue;
+		Comp[ i ] = Components;
+		Stack[ sp++ ] = i;
+		while( sp )
+		{
+			NodePnt = NodeNetworkHeader.FirstNode + Stack[ --sp ];
+			for( j = 0 ; j < NodePnt->NumOfLinks ; j++ )
+			{
+				k = NodePnt->NodeLink[ j ]->NodeNum;
+				if( Comp[ k ] < 0 ) { Comp[ k ] = Components; Stack[ sp++ ] = k; }
+			}
+		}
+		Components++;
+	}
+
+	// log the pieces that stay separate ( e.g. areas only reachable by teleport )
+	for( k = 1 ; k < Components ; k++ )
+	{
+		int Size = 0, First = -1;
+		for( i = 0 ; i < n ; i++ )
+			if( Comp[ i ] == k ) { Size++; if( First < 0 ) First = i; }
+		DebugPrintf( "NodeGenerate: separate piece %d: %d nodes, e.g. in group %d ( %s )\n", k, Size,
+			NodeNetworkHeader.FirstNode[ First ].Group, Mloadheader.Group[ NodeNetworkHeader.FirstNode[ First ].Group ].name );
+	}
+
+	free( Order ); free( Dist ); free( Stack ); free( Comp );
+
+	NodeNetworkHeader.State = true;
+	DebugPrintf( "NodeGenerate: %d nodes, %d links ( %d joining pieces ), %d connected components\n", n, Links, Joined, Components );
+	return n;
+}

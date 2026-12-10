@@ -37,6 +37,7 @@ typedef struct _NODENETWORKHEADER
 
 void NodeRelease(void);
 bool Nodeload( char * Filename );
+int NodeGenerate( VECTOR * Pos, u_int16_t * Group, int Num, float LinkRadius, float MaxLinkDist );
 
 void FindNearestNode( OBJECT * Object );
 void UpdateNearestNode( OBJECT * Object );

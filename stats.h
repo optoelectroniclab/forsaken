@@ -19,6 +19,7 @@ void ResetIndividualStats(int Player);													// Resets one player's statis
 void ScoreSort();																				// Sorts player's score from highest to lowest
 void InitScoreSortTab(int Player);														// Initiate Score Sort Tab player IDs
 int GetTotalKills(int Killer);																	// Get total number of kills (not including suicides)
+int GetFriendlyKills(int Player);															// Get number of team kills
 int GetTotalDeaths(int Victim);															// Get total number of deaths
 int GetKillStats(int Killer, int Victim);													// Get an individual kill statistic
 int GetScoreStats(int Player);																// Get an individual score statistic

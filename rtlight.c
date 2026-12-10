@@ -71,7 +71,7 @@ extern int16_t		LevelNum;
 bool LoadRTLights( void )
 {
 	FILE	*	fp;
-	int8_t		Filename[ 256 ];
+	char		Filename[ 256 ];
 	char	*	NewExt = ".RTL";
 	u_int32_t		MagicNumber;
 	u_int32_t		VersionNumber;
@@ -692,6 +692,8 @@ void DisableRTLight( u_int16_t *data )
 			break;
 		case LIGHT_PULSING:
 			light->now_time = light->pulse.off_time * TurnOffPoint( light, light->pulse.type );
+			break;
+		default:
 			break;
 		}
 		break;

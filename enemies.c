@@ -35,6 +35,7 @@
 #include "title.h"
 #include "util.h"
 #include "oct2.h"
+#include "eternity.h"
 
 #ifdef OPT_ON
 #pragma optimize( "gty", on )
@@ -123,7 +124,7 @@ float	Difficulty = 1.0F;
 float	DifficlutyTab[4] = { 0.25F , 1.0F , 1.75F , 2.75F }; // easy medium hard deathwish....
 float	NmeDamageModifierTab[4] = { 0.25F, 0.5F , 0.95F , 1.9F }; // easy medium hard deathwish....
 char	EnemyNotFreedString[] = "Nowhere.c";
-int8_t * EnemyNames[] =	{
+char * EnemyNames[] =	{
  	"BeamTurret",			// 0
 	"DuelTurret",			// 1
 	"PulseTurret",			// 2
@@ -4025,7 +4026,11 @@ void KillUsedEnemy( ENEMY * Object )
 #endif
 		
 
-		NumKilledEnemies++;
+		if( !EternityQuietKill )
+		{
+			NumKilledEnemies++;
+			EternityEnemyKilled();
+		}
 		StopEnemyBikerTaunt( Object );
 		Object->Alive = false;
 		RemoveEnemyFromGroup( Object, Object->Object.Group );
@@ -4039,7 +4044,8 @@ void KillUsedEnemy( ENEMY * Object )
 
 		if( ( Object->PickupHeld != PICKUP_GeneralAmmo ) &&
 			( Object->PickupHeld != PICKUP_PyroliteAmmo ) &&
-			( Object->PickupHeld != PICKUP_SussGunAmmo ) )
+			( Object->PickupHeld != PICKUP_SussGunAmmo ) &&
+			!EternityQuietKill )
 		{
 			Pickup = GetAmmoPickupToGen();
 
@@ -4049,7 +4055,8 @@ void KillUsedEnemy( ENEMY * Object )
 	   			Dir.y = ( ( ( (float) Random_Range( 5120 ) ) / 5120.0F ) - 0.5F );
 	   			Dir.z = ( ( ( (float) Random_Range( 5120 ) ) / 5120.0F ) - 0.5F );
 				NormaliseVector( &Dir );
-				if( MyGameStatus != STATUS_SinglePlayer ) LifeCount = (float) ( Random_Range( 600 ) + 600 );
+				// Eternity runs indefinitely: dropped ammo must not pile up
+				if( ( MyGameStatus != STATUS_SinglePlayer ) || EternityMode ) LifeCount = (float) ( Random_Range( 600 ) + 600 );
 				else LifeCount = -1.0F;
 				Speed = ( (float) Random_Range( (u_int16_t) ( PICKUP_SPEED / 2.0F ) ) ) + ( PICKUP_SPEED / 2.0F );
 				InitOnePickup( &Object->Object.Pos, Object->Object.Group, &Dir, Speed, Pickup, (u_int16_t) -1, ++Ships[WhoIAm].PickupIdCount, -1, false, LifeCount, (u_int16_t) -1 );
@@ -4057,13 +4064,13 @@ void KillUsedEnemy( ENEMY * Object )
 			}
 		}
 
-		if( ( Object->PickupHeld != (u_int16_t) -1 ) && !( Object->Object.Flags & SHIP_Scattered ) )
+		if( ( Object->PickupHeld != (u_int16_t) -1 ) && !( Object->Object.Flags & SHIP_Scattered ) && !EternityQuietKill )
 		{
 	   		Dir.x = ( ( ( (float) Random_Range( 5120 ) ) / 5120.0F ) - 0.5F );
 	   		Dir.y = ( ( ( (float) Random_Range( 5120 ) ) / 5120.0F ) - 0.5F );
 	   		Dir.z = ( ( ( (float) Random_Range( 5120 ) ) / 5120.0F ) - 0.5F );
 			NormaliseVector( &Dir );
-			if( MyGameStatus != STATUS_SinglePlayer ) LifeCount = (float) ( Random_Range( 600 ) + 600 );
+			if( ( MyGameStatus != STATUS_SinglePlayer ) || EternityMode ) LifeCount = (float) ( Random_Range( 600 ) + 600 );
 			else LifeCount = -1.0F;
 			Speed = ( (float) Random_Range( (u_int16_t) ( PICKUP_SPEED / 2.0F ) ) ) + ( PICKUP_SPEED / 2.0F );
 			InitOnePickup( &Object->Object.Pos, Object->Object.Group, &Dir, Speed, Object->PickupHeld, (u_int16_t) -1, ++Ships[WhoIAm].PickupIdCount, -1, false, LifeCount, (u_int16_t) -1 );
@@ -4214,6 +4221,147 @@ void ReleaseAllEnemies( void )
 }
 
 /*===================================================================
+	Procedure	:	Register the model of one enemy type for loading
+				:	( must be called during level preload )
+	Input		:	u_int16_t	ModelNum	enemy type
+				:	int16_t *	NextModel	next free model slot ( updated )
+	Output		:	bool	true/false
+===================================================================*/
+bool PreLoadEnemyTypeModel( u_int16_t ModelNum, int16_t * NextModel )
+{
+	char		TempFilename[ 256 ];
+	char		Ext[ 16 ];
+	u_int16_t	DupModel;
+	int16_t		NextEnemyModel = *NextModel;
+
+	if( EnemyTypes[ ModelNum ].ModelFilename[ 0 ] )
+	{
+
+		Get_Ext( &EnemyTypes[ ModelNum ].ModelFilename[ 0 ], &Ext[ 0 ] );
+
+		if( !strcasecmp( &Ext[ 0 ], "MXA" ) )
+		{
+			if( EnemyTypes[ ModelNum ].ModelNumber == -1 )
+			{
+				DupModel = FindDuplicateModel( &EnemyTypes[ ModelNum ].ModelFilename[ 0 ], NextEnemyModel );
+
+				if( DupModel != (u_int16_t) -1 )
+				{
+					EnemyTypes[ ModelNum ].ModelNumber = DupModel;
+				}
+				else
+				{
+					strcpy( &ModelNames[ NextEnemyModel ].Name[ 0 ], EnemyTypes[ ModelNum ].ModelFilename );
+
+					ModelNames[ NextEnemyModel ].LOD = 0;
+					ModelNames[ NextEnemyModel ].Panel = false;
+					ModelNames[ NextEnemyModel ].DoIMorph = true;
+					ModelNames[ NextEnemyModel ].ModelIndex = NextEnemyModel;
+					ModelNames[ NextEnemyModel ].StoreTriangles = false;
+					ModelNames[ NextEnemyModel ].AllocateTpage = LOAD_TPAGES;
+					ModelNames[ NextEnemyModel ].LevelSpecific = EnemyTypes[ ModelNum ].LevelSpecific;
+					ModelNames[ NextEnemyModel ].LoadEnable = true;
+					EnemyTypes[ ModelNum ].ModelNumber = NextEnemyModel;
+					NextEnemyModel++;
+
+					if( EnemyTypes[ ModelNum ].StealthMode )
+					{
+						ModelNames[ NextEnemyModel ].Name[ 0 ] = 'S';
+						strcpy( &ModelNames[ NextEnemyModel ].Name[ 1 ], EnemyTypes[ ModelNum ].ModelFilename );
+						ModelNames[ NextEnemyModel ].LOD = 0;
+						ModelNames[ NextEnemyModel ].Panel = false;
+						ModelNames[ NextEnemyModel ].DoIMorph = true;
+						ModelNames[ NextEnemyModel ].ModelIndex = NextEnemyModel;
+						ModelNames[ NextEnemyModel ].StoreTriangles = false;
+						ModelNames[ NextEnemyModel ].AllocateTpage = LOAD_TPAGES;
+						ModelNames[ NextEnemyModel ].LevelSpecific = EnemyTypes[ ModelNum ].LevelSpecific;
+						ModelNames[ NextEnemyModel ].LoadEnable = true;
+						NextEnemyModel++;
+					}
+				}
+			}
+		}
+		else
+		{
+			if( !strcasecmp( &Ext[ 0 ], "MX" ) )
+			{
+				if( EnemyTypes[ ModelNum ].ModelNumber == -1 )
+				{
+					DupModel = FindDuplicateModel( &EnemyTypes[ ModelNum ].ModelFilename[ 0 ], NextEnemyModel );
+
+					if( DupModel != (u_int16_t) -1 )
+					{
+						EnemyTypes[ ModelNum ].ModelNumber = DupModel;
+					}
+					else
+					{
+						strcpy( &ModelNames[ NextEnemyModel ].Name[ 0 ], EnemyTypes[ ModelNum ].ModelFilename );
+
+						ModelNames[ NextEnemyModel ].LOD = 0;
+						ModelNames[ NextEnemyModel ].Panel = false;
+						ModelNames[ NextEnemyModel ].DoIMorph = false;
+						ModelNames[ NextEnemyModel ].ModelIndex = NextEnemyModel;
+						ModelNames[ NextEnemyModel ].StoreTriangles = false;
+						ModelNames[ NextEnemyModel ].AllocateTpage = LOAD_TPAGES;
+						ModelNames[ NextEnemyModel ].LevelSpecific = EnemyTypes[ ModelNum ].LevelSpecific;
+						ModelNames[ NextEnemyModel ].LoadEnable = true;
+						EnemyTypes[ ModelNum ].ModelNumber = NextEnemyModel;
+						NextEnemyModel++;
+
+						if( EnemyTypes[ ModelNum ].StealthMode )
+						{
+							ModelNames[ NextEnemyModel ].Name[ 0 ] = 'S';
+							strcpy( &ModelNames[ NextEnemyModel ].Name[ 1 ], EnemyTypes[ ModelNum ].ModelFilename );
+							ModelNames[ NextEnemyModel ].LOD = 0;
+							ModelNames[ NextEnemyModel ].Panel = false;
+							ModelNames[ NextEnemyModel ].DoIMorph = false;
+							ModelNames[ NextEnemyModel ].ModelIndex = NextEnemyModel;
+							ModelNames[ NextEnemyModel ].StoreTriangles = false;
+							ModelNames[ NextEnemyModel ].AllocateTpage = LOAD_TPAGES;
+							ModelNames[ NextEnemyModel ].LevelSpecific = EnemyTypes[ ModelNum ].LevelSpecific;
+							ModelNames[ NextEnemyModel ].LoadEnable = true;
+							NextEnemyModel++;
+						}
+					}
+				}
+			}
+			else
+			{
+				if( !strcasecmp( &Ext[ 0 ], "COB" ) )
+				{
+					if( EnemyTypes[ ModelNum ].ModelNumber == -1 )
+					{
+						EnemyTypes[ ModelNum ].ModelNumber = NextEnemyModel;
+
+						if( EnemyTypes[ ModelNum ].LevelSpecific )
+						{
+							sprintf( &TempFilename[ 0 ], "data\\levels\\%s\\bgobjects\\%s", &ShortLevelNames[ LevelNum ][ 0 ], EnemyTypes[ ModelNum ].ModelFilename );
+						}
+						else
+						{
+							sprintf( &TempFilename[ 0 ], "data\\bgobjects\\%s", EnemyTypes[ ModelNum ].ModelFilename );
+						}
+
+						if( !PreLoadCompObj( &TempFilename[ 0 ], (u_int16_t *) &NextEnemyModel, EnemyTypes[ ModelNum ].LevelSpecific ) )
+						{
+							*NextModel = NextEnemyModel;
+					return( false );
+						}
+					}
+				}
+			}
+		}
+	}
+	else
+	{
+		DebugPrintf( "Enemy %d has no model\n", ModelNum );
+	}
+
+	*NextModel = NextEnemyModel;
+	return( true );
+}
+
+/*===================================================================
 	Procedure	:	PreLoad Enemies
 	Input		:	Nothing
 	Output		:	bool	True/False
@@ -4225,7 +4373,6 @@ bool PreLoadEnemies( void )
 	int16_t		Count;
 	char	*	NewExt = ".NME";
 	char		NewFilename[ 128 ];
-	char		TempFilename[ 256 ];
 	u_int16_t		Group;
 	u_int16_t		ModelNum;
 	u_int16_t		TriggerMod;
@@ -4234,13 +4381,11 @@ bool PreLoadEnemies( void )
 	VECTOR		Pos;
 	VECTOR		DirVector;
 	VECTOR		UpVector;
-	char		Ext[ 16 ];
 	int16_t		NextEnemyModel;
 	u_int32_t		MagicNumber;
 	u_int32_t		VersionNumber;
 	int16_t		Pickup;
 	int16_t		Formationlink;
-	u_int16_t		DupModel;
 	float		GenerationDelay;
 
 	ModNames = &ModelNames[ 0 ];
@@ -4258,6 +4403,15 @@ bool PreLoadEnemies( void )
 	NextEnemyModel = NextNewModel;
 
 	for( Count = 0; Count < MAX_ENEMY_TYPES; Count++ ) EnemyTypes[ Count ].ModelNumber = -1;
+
+	if( EternityMode )
+	{
+		// no .NME: register the models of the Eternity enemy pool
+		bool ok = EternityPreLoadEnemies( &NextEnemyModel );
+		NextNewModel = NextEnemyModel;
+		NumKilledEnemies = 0;
+		return( ok );
+	}
 	
 	Change_Ext( &LevelNames[ LevelNum ][ 0 ], &NewFilename[ 0 ], NewExt );
 
@@ -4292,126 +4446,10 @@ bool PreLoadEnemies( void )
 			fread( &Formationlink, sizeof( int16_t ), 1, fp );
 			fread( &GenerationDelay, sizeof( float ), 1, fp );
 
-			if( EnemyTypes[ ModelNum ].ModelFilename[ 0 ] )
+			if( !PreLoadEnemyTypeModel( ModelNum, &NextEnemyModel ) )
 			{
-
-				Get_Ext( &EnemyTypes[ ModelNum ].ModelFilename[ 0 ], &Ext[ 0 ] );
-
-				if( !strcasecmp( &Ext[ 0 ], "MXA" ) )
-				{
-					if( EnemyTypes[ ModelNum ].ModelNumber == -1 )
-					{
-						DupModel = FindDuplicateModel( &EnemyTypes[ ModelNum ].ModelFilename[ 0 ], NextEnemyModel );
-
-						if( DupModel != (u_int16_t) -1 )
-						{
-							EnemyTypes[ ModelNum ].ModelNumber = DupModel;
-						}
-						else
-						{
-							strcpy( &ModelNames[ NextEnemyModel ].Name[ 0 ], EnemyTypes[ ModelNum ].ModelFilename );
-
-							ModelNames[ NextEnemyModel ].LOD = 0;
-							ModelNames[ NextEnemyModel ].Panel = false;
-							ModelNames[ NextEnemyModel ].DoIMorph = true;
-							ModelNames[ NextEnemyModel ].ModelIndex = NextEnemyModel;
-							ModelNames[ NextEnemyModel ].StoreTriangles = false;
-							ModelNames[ NextEnemyModel ].AllocateTpage = LOAD_TPAGES;
-							ModelNames[ NextEnemyModel ].LevelSpecific = EnemyTypes[ ModelNum ].LevelSpecific;
-							ModelNames[ NextEnemyModel ].LoadEnable = true;
-							EnemyTypes[ ModelNum ].ModelNumber = NextEnemyModel;
-							NextEnemyModel++;
-
-							if( EnemyTypes[ ModelNum ].StealthMode )
-							{
-								ModelNames[ NextEnemyModel ].Name[ 0 ] = 'S';
-								strcpy( &ModelNames[ NextEnemyModel ].Name[ 1 ], EnemyTypes[ ModelNum ].ModelFilename );
-								ModelNames[ NextEnemyModel ].LOD = 0;
-								ModelNames[ NextEnemyModel ].Panel = false;
-								ModelNames[ NextEnemyModel ].DoIMorph = true;
-								ModelNames[ NextEnemyModel ].ModelIndex = NextEnemyModel;
-								ModelNames[ NextEnemyModel ].StoreTriangles = false;
-								ModelNames[ NextEnemyModel ].AllocateTpage = LOAD_TPAGES;
-								ModelNames[ NextEnemyModel ].LevelSpecific = EnemyTypes[ ModelNum ].LevelSpecific;
-								ModelNames[ NextEnemyModel ].LoadEnable = true;
-								NextEnemyModel++;
-							}
-						}
-					}
-				}
-				else
-				{
-					if( !strcasecmp( &Ext[ 0 ], "MX" ) )
-					{
-						if( EnemyTypes[ ModelNum ].ModelNumber == -1 )
-						{
-							DupModel = FindDuplicateModel( &EnemyTypes[ ModelNum ].ModelFilename[ 0 ], NextEnemyModel );
-
-							if( DupModel != (u_int16_t) -1 )
-							{
-								EnemyTypes[ ModelNum ].ModelNumber = DupModel;
-							}
-							else
-							{
-								strcpy( &ModelNames[ NextEnemyModel ].Name[ 0 ], EnemyTypes[ ModelNum ].ModelFilename );
-
-								ModelNames[ NextEnemyModel ].LOD = 0;
-								ModelNames[ NextEnemyModel ].Panel = false;
-								ModelNames[ NextEnemyModel ].DoIMorph = false;
-								ModelNames[ NextEnemyModel ].ModelIndex = NextEnemyModel;
-								ModelNames[ NextEnemyModel ].StoreTriangles = false;
-								ModelNames[ NextEnemyModel ].AllocateTpage = LOAD_TPAGES;
-								ModelNames[ NextEnemyModel ].LevelSpecific = EnemyTypes[ ModelNum ].LevelSpecific;
-								ModelNames[ NextEnemyModel ].LoadEnable = true;
-								EnemyTypes[ ModelNum ].ModelNumber = NextEnemyModel;
-								NextEnemyModel++;
-
-								if( EnemyTypes[ ModelNum ].StealthMode )
-								{
-									ModelNames[ NextEnemyModel ].Name[ 0 ] = 'S';
-									strcpy( &ModelNames[ NextEnemyModel ].Name[ 1 ], EnemyTypes[ ModelNum ].ModelFilename );
-									ModelNames[ NextEnemyModel ].LOD = 0;
-									ModelNames[ NextEnemyModel ].Panel = false;
-									ModelNames[ NextEnemyModel ].DoIMorph = false;
-									ModelNames[ NextEnemyModel ].ModelIndex = NextEnemyModel;
-									ModelNames[ NextEnemyModel ].StoreTriangles = false;
-									ModelNames[ NextEnemyModel ].AllocateTpage = LOAD_TPAGES;
-									ModelNames[ NextEnemyModel ].LevelSpecific = EnemyTypes[ ModelNum ].LevelSpecific;
-									ModelNames[ NextEnemyModel ].LoadEnable = true;
-									NextEnemyModel++;
-								}
-							}
-						}
-					}
-					else
-					{
-						if( !strcasecmp( &Ext[ 0 ], "COB" ) )
-						{
-							if( EnemyTypes[ ModelNum ].ModelNumber == -1 )
-							{
-								EnemyTypes[ ModelNum ].ModelNumber = NextEnemyModel;
-
-								if( EnemyTypes[ ModelNum ].LevelSpecific )
-								{
-									sprintf( &TempFilename[ 0 ], "data\\levels\\%s\\bgobjects\\%s", &ShortLevelNames[ LevelNum ][ 0 ], EnemyTypes[ ModelNum ].ModelFilename );
-								}
-								else
-								{
-									sprintf( &TempFilename[ 0 ], "data\\bgobjects\\%s", EnemyTypes[ ModelNum ].ModelFilename );
-								}
-
-								if( !PreLoadCompObj( &TempFilename[ 0 ], &NextEnemyModel, EnemyTypes[ ModelNum ].LevelSpecific ) )
-								{
-									return( false );
-								}
-							}
-						}
-					}
-				}
-			}
-			else
-			{
-				DebugPrintf( "Enemy %d has no model\n", ModelNum );
+				fclose( fp );
+				return( false );
 			}
 
 		}
@@ -4424,6 +4462,606 @@ bool PreLoadEnemies( void )
 }
 
 /*===================================================================
+	Procedure	:	Create one enemy of a given type: model lookup, InitOneEnemy,
+				:	bounding box, animation and type specific component setup.
+				:	Shared by LoadEnemies (.NME file) and the Eternity spawner.
+	Input		:	EnemyType, GenType, Pos, DirVector, UpVector, Group, TriggerMod,
+				:	Network, Pickup, Formationlink, GenerationDelay,
+				:	Count	component owner index ( -1 = next free enemy slot )
+				:	Failed	set true on a model error
+	Output		:	ENEMY * ( NULL: model error or no free enemy slot )
+	Note		:	The model of EnemyType must have been registered during
+				:	level preload ( PreLoadEnemies / PreLoadEnemyTypeModel ).
+===================================================================*/
+ENEMY * CreateEnemyOfType( u_int16_t EnemyType, u_int16_t GenType, VECTOR * Pos, VECTOR * DirVector, VECTOR * UpVector,
+						   u_int16_t Group, u_int16_t TriggerMod, u_int32_t Network, int16_t Pickup, int16_t Formationlink,
+						   float GenerationDelay, int16_t Count, bool * Failed )
+{
+	u_int16_t	ModelNum = EnemyType;
+	char		Ext[ 16 ];
+	char		TempFilename[ 256 ];
+	int16_t		TempNum;
+	int16_t		CompCount;
+	COMP_OBJ *	Comp = NULL;
+	COMP_OBJ *	TempComp = NULL;
+	float		OverallTime = 0.0F, MidTime = 0.0F;
+	ENEMY	*	Enemy;
+	VECTOR		TempVector = { 0.0F, 0.0F, 0.0F };
+
+	*Failed = false;
+			if( EnemyTypes[ ModelNum ].ModelFilename[ 0 ] )
+			{
+				Get_Ext( EnemyTypes[ ModelNum ].ModelFilename, &Ext[ 0 ] );
+
+				if( !strcasecmp( &Ext[ 0 ], "MXA" ) )
+				{
+					if( EnemyTypes[ ModelNum ].ModelNumber != -1 )
+					{
+						ModelNum = EnemyTypes[ ModelNum ].ModelNumber;
+						Comp = NULL;
+					}
+					else
+					{
+						Msg( "Error loading enemy model %s\n", EnemyTypes[ EnemyType ].ModelFilename );
+						*Failed = true;
+						return( NULL );
+					}
+				}
+				else
+				{
+					if( !strcasecmp( &Ext[ 0 ], "MX" ) )
+					{
+						if( EnemyTypes[ ModelNum ].ModelNumber != -1 )
+						{
+							ModelNum = EnemyTypes[ ModelNum ].ModelNumber;
+							Comp = NULL;
+						}
+						else
+						{
+							Msg( "Error loading enemy model %s\n", EnemyTypes[ EnemyType ].ModelFilename );
+							*Failed = true;
+							return( NULL );
+						}
+					}
+					else
+					{
+						if( !strcasecmp( &Ext[ 0 ], "COB" ) )
+						{
+							if( EnemyTypes[ ModelNum ].ModelNumber != -1 )
+							{
+								TempNum = EnemyTypes[ ModelNum ].ModelNumber;
+
+								if( EnemyTypes[ ModelNum ].LevelSpecific )
+								{
+									sprintf( &TempFilename[ 0 ], "data\\levels\\%s\\bgobjects\\%s", &ShortLevelNames[ LevelNum ][ 0 ], EnemyTypes[ ModelNum ].ModelFilename );
+								}
+								else
+								{
+									sprintf( &TempFilename[ 0 ], "data\\bgobjects\\%s", EnemyTypes[ ModelNum ].ModelFilename );
+								}
+
+								Comp = LoadCompObj( &TempFilename[ 0 ], Pos, DirVector, Group,
+													&OverallTime, &MidTime, (u_int16_t *) &TempNum, OWNER_ENEMY, ( Count >= 0 ) ? Count : (int16_t) ( FirstEnemyFree ? FirstEnemyFree->Index : 0 ) );
+								if( Comp )
+								{
+									ModelNum = (u_int16_t) -1;
+								}
+								else
+								{
+									Msg( "Error loading enemy model %s\n", EnemyTypes[ EnemyType ].ModelFilename );
+									*Failed = true;
+									return( NULL );
+								}
+							}
+						}
+						else
+						{
+							Msg( "Error loading enemy model %s\n", EnemyTypes[ EnemyType ].ModelFilename );
+							*Failed = true;
+							return( NULL );
+						}
+					}
+				}
+			}
+			else
+			{
+				DebugPrintf( "Enemy %d has no model\n", ModelNum );
+			}
+
+			Enemy = InitOneEnemy( GenType, Pos, DirVector, UpVector, Group, ModelNum, TriggerMod ,EnemyType , Network , Pickup , (u_int16_t) Formationlink , GenerationDelay ); //-1);
+
+			if( Enemy != NULL )
+			{
+				Enemy->Object.AnimSpeed = 1.0F;
+				Enemy->Object.AnimSeqs = EnemyTypes[EnemyType].AnimSeqs;
+				if( Enemy->Object.AnimSeqs ) Enemy->Object.CurAnimSeq = 0;
+				else Enemy->Object.CurAnimSeq = -1;
+				Enemy->Object.Components = Comp;
+
+				if( Comp )
+				{
+					Enemy->CompCollision = EnemyTypes[ EnemyType ].CompCollision;
+
+					GetCompObjBoundingBox( &MATRIX_Identity, &TempVector, Enemy->Object.Components, 1,
+										   Enemy->Object.OverallTime, &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
+
+					MaximizeBoundingBox( &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
+
+					if( !( Enemy->Status & ENEMY_STATUS_Enable ) )
+					{
+						SetCompObjModelsState( Comp, 1, false );
+					}
+				}
+				else
+				{
+					if( ModelNames[ ModelNum ].DoIMorph )
+					{
+						GetMXABoundingBox( &MxaModelHeaders[ ModelNum ], &MATRIX_Identity, &TempVector, &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
+						MaximizeBoundingBox( &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
+					}
+					else
+					{
+						GetMXBoundingBox( &ModelHeaders[ ModelNum ], &MATRIX_Identity, &TempVector, &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
+						MaximizeBoundingBox( &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
+					}
+				}
+
+				Enemy->Object.Time = 0.0F;
+				Enemy->Object.OverallTime = OverallTime;
+
+				switch( EnemyType )
+				{
+					case ENEMY_SnubTurret:
+						Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 2, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 3, 1, Comp );
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 0.0F;
+								TempComp->UserAxis.y = 1.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+						}
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 1.0F;
+								TempComp->UserAxis.y = 0.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+						}
+						break;
+
+					case ENEMY_BeamTurret:
+						Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 0, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 1, 1, Comp );
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 0.0F;
+								TempComp->UserAxis.y = 1.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+						}
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 1.0F;
+								TempComp->UserAxis.y = 0.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+							if( TempComp->UserAxis.x > 0.0F )			// Temp Fix;
+							{
+								TempComp->UserAxis.x = -TempComp->UserAxis.x;
+								TempComp->UserAxis.y = -TempComp->UserAxis.y;
+								TempComp->UserAxis.z = -TempComp->UserAxis.z;
+							}
+						}
+						break;
+
+					case ENEMY_DuelTurret:
+						Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 2, 1, Comp );
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 0.0F;
+								TempComp->UserAxis.y = 1.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+						}
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 1.0F;
+								TempComp->UserAxis.y = 0.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+							if( TempComp->UserAxis.x > 0.0F )			// Temp Fix;
+							{
+								TempComp->UserAxis.x = -TempComp->UserAxis.x;
+								TempComp->UserAxis.y = -TempComp->UserAxis.y;
+								TempComp->UserAxis.z = -TempComp->UserAxis.z;
+							}
+						}
+						break;
+
+					case ENEMY_PulseTurret:
+						Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 2, 1, Comp );
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 0.0F;
+								TempComp->UserAxis.y = 1.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+						}
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 1.0F;
+								TempComp->UserAxis.y = 0.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+							if( TempComp->UserAxis.x > 0.0F )			// Temp Fix;
+							{
+								TempComp->UserAxis.x = -TempComp->UserAxis.x;
+								TempComp->UserAxis.y = -TempComp->UserAxis.y;
+								TempComp->UserAxis.z = -TempComp->UserAxis.z;
+							}
+						}
+						break;
+
+					case ENEMY_MissileTurret:
+						Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 2, 1, Comp );
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 0.0F;
+								TempComp->UserAxis.y = 1.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+						}
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 1.0F;
+								TempComp->UserAxis.y = 0.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+							if( TempComp->UserAxis.x > 0.0F )			// Temp Fix;
+							{
+								TempComp->UserAxis.x = -TempComp->UserAxis.x;
+								TempComp->UserAxis.y = -TempComp->UserAxis.y;
+								TempComp->UserAxis.z = -TempComp->UserAxis.z;
+							}
+						}
+						break;
+
+					case ENEMY_LEADER_SnubBot:
+					case ENEMY_SnubBot:
+						Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 2, 1, Comp );
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 0.0F;
+								TempComp->UserAxis.y = 1.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+						}
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 1.0F;
+								TempComp->UserAxis.y = 0.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+
+							if( TempComp->UserAxis.x > 0.0F )			// Temp Fix;
+							{
+								TempComp->UserAxis.x = -TempComp->UserAxis.x;
+								TempComp->UserAxis.y = -TempComp->UserAxis.y;
+								TempComp->UserAxis.z = -TempComp->UserAxis.z;
+							}
+						}
+						break;
+
+					case ENEMY_AirMoble:
+					case ENEMY_AmmoDump:
+					case ENEMY_Max:
+						break;
+
+					case ENEMY_LEADER_LeviTank:
+					case ENEMY_LeviTank:
+						Enemy->Object.UserContComps[ TURRETCOMP_Base ] = NULL;
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 1, 1, Comp );
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 1.0F;
+								TempComp->UserAxis.y = 0.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+						}
+						break;
+
+					case ENEMY_LEADER_Mekton:
+					case ENEMY_Mekton:
+						Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 2, 1, Comp );
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 0.0F;
+								TempComp->UserAxis.y = 1.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+						}
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 1.0F;
+								TempComp->UserAxis.y = 0.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+
+							if( TempComp->UserAxis.x > 0.0F )			// Temp Fix;
+							{
+								TempComp->UserAxis.x = -TempComp->UserAxis.x;
+								TempComp->UserAxis.y = -TempComp->UserAxis.y;
+								TempComp->UserAxis.z = -TempComp->UserAxis.z;
+							}
+
+						}
+						break;
+
+					case ENEMY_GuardBot:
+						Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 3, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 4, 1, Comp );
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 0.0F;
+								TempComp->UserAxis.y = 1.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+						}
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 1.0F;
+								TempComp->UserAxis.y = 0.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+
+							if( TempComp->UserAxis.x > 0.0F )			// Temp Fix;
+							{
+								TempComp->UserAxis.x = -TempComp->UserAxis.x;
+								TempComp->UserAxis.y = -TempComp->UserAxis.y;
+								TempComp->UserAxis.z = -TempComp->UserAxis.z;
+							}
+
+						}
+						break;
+
+					case ENEMY_LEADER_Legz:
+					case ENEMY_Legz:
+						Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 0.0F;
+								TempComp->UserAxis.y = 1.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+						}
+						break;
+
+					case ENEMY_LazerBot:
+					case ENEMY_LEADER_LazerBot:
+						Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
+						if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
+						{
+							TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
+							TempComp->UserControl = true;
+							if( !GetCompObjAxis( TempComp ) )
+							{
+								TempComp->UserAxis.x = 0.0F;
+								TempComp->UserAxis.y = 1.0F;
+								TempComp->UserAxis.z = 0.0F;
+								TempComp->UserAxisPoint.x = 0.0F;
+								TempComp->UserAxisPoint.y = 0.0F;
+								TempComp->UserAxisPoint.z = 0.0F;
+							}
+						}
+						break;
+
+					case ENEMY_Boss_Metatank:
+						Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = NULL;
+						Enemy->Object.UserContComps[ TURRETCOMP_Base + 2 ] = GetCompObjAddress( 2, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun + 2 ] = NULL;
+						Enemy->Object.UserContComps[ TURRETCOMP_Base + 4 ] = GetCompObjAddress( 3, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun+ 4 ] = NULL;
+						Enemy->Object.UserContComps[ TURRETCOMP_Base + 6 ] = GetCompObjAddress( 5, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun + 6 ] = NULL;
+
+						for( CompCount = 0; CompCount < 4; CompCount++ )
+						{
+							if( Enemy->Object.UserContComps[ CompCount * 2 ] )
+							{
+								TempComp = Enemy->Object.UserContComps[ CompCount * 2 ];
+								TempComp->UserControl = true;
+								if( !GetCompObjAxis( TempComp ) )
+								{
+									TempComp->UserAxis.x = 0.0F;
+									TempComp->UserAxis.y = 1.0F;
+									TempComp->UserAxis.z = 0.0F;
+									TempComp->UserAxisPoint.x = 0.0F;
+									TempComp->UserAxisPoint.y = 0.0F;
+									TempComp->UserAxisPoint.z = 0.0F;
+								}
+							}
+						}
+						break;
+
+					case ENEMY_Boss_Avatar:
+						Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 4, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = NULL;
+						Enemy->Object.UserContComps[ TURRETCOMP_Base + 2 ] = GetCompObjAddress( 5, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun + 2 ] = NULL;
+						Enemy->Object.UserContComps[ TURRETCOMP_Base + 4 ] = GetCompObjAddress( 3, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun+ 4 ] = NULL;
+						Enemy->Object.UserContComps[ TURRETCOMP_Base + 6 ] = GetCompObjAddress( 2, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun + 6 ] = NULL;
+						Enemy->Object.UserContComps[ TURRETCOMP_Base + 8 ] = GetCompObjAddress( 1, 1, Comp );
+						Enemy->Object.UserContComps[ TURRETCOMP_Gun + 8 ] = NULL;
+
+						for( CompCount = 0; CompCount < 5; CompCount++ )
+						{
+							if( Enemy->Object.UserContComps[ CompCount * 2 ] )
+							{
+								TempComp = Enemy->Object.UserContComps[ CompCount * 2 ];
+								TempComp->UserControl = true;
+								if( !GetCompObjAxis( TempComp ) )
+								{
+									TempComp->UserAxis.x = 0.0F;
+									TempComp->UserAxis.y = 1.0F;
+									TempComp->UserAxis.z = 0.0F;
+									TempComp->UserAxisPoint.x = 0.0F;
+									TempComp->UserAxisPoint.y = 0.0F;
+									TempComp->UserAxisPoint.z = 0.0F;
+								}
+							}
+						}
+						break;
+
+					case ENEMY_Boss_Nukecrane:
+					case ENEMY_Supressor:
+					case ENEMY_MineSweeper:
+					case ENEMY_Swarm:
+					case ENEMY_Shade:
+					case ENEMY_MineLayer:
+					case ENEMY_Hunter:
+						break;
+				}
+			}
+
+	return( Enemy );
+}
+
+/*===================================================================
 	Procedure	:	Load Enemies
 	Input		:	Nothing
 	Output		:	bool	True/False
@@ -4432,12 +5070,9 @@ bool LoadEnemies( void )
 {
 	FILE	*	fp;
 	int16_t		Count;
-	int16_t		CompCount;
 	char	*	NewExt = ".NME";
 	char		NewFilename[ 128 ];
-	char		TempFilename[ 256 ];
 	u_int16_t		Group;
-	u_int16_t		ModelNum;
 	u_int16_t		TriggerMod;
 	u_int16_t		GenType;
 	u_int32_t		Network;
@@ -4445,11 +5080,6 @@ bool LoadEnemies( void )
 	VECTOR		DirVector;
 	VECTOR		UpVector;
 	ENEMY	*	Enemy;
-	int16_t		TempNum;
-	char		Ext[ 16 ];
-	COMP_OBJ *	Comp = NULL;
-	COMP_OBJ *	TempComp = NULL;
-	float		OverallTime, MidTime;
 	u_int16_t		EnemyType;
 	u_int32_t		MagicNumber;
 	u_int32_t		VersionNumber;
@@ -4457,15 +5087,16 @@ bool LoadEnemies( void )
 	VECTOR	Offset;
 	int16_t		Pickup;
 	int16_t		Formationlink;
-	VECTOR		TempVector = { 0.0F, 0.0F, 0.0F };
 	float		GenerationDelay;
+	bool		Failed;
 
 	Exogenon_Num_StartPos = 0;
 	BigGeek = NULL;
 	EnemyTypes[ENEMY_Boss_LittleGeek].Radius = 0.0F;
 	EnemyTypes[ENEMY_Boss_BigGeek].Radius = 1200.0F * GLOBAL_SCALE;
 
-	if( ChangeLevel_MyGameStatus != STATUS_PostStartingSinglePlayer && ChangeLevel_MyGameStatus != STATUS_SinglePlayer && ChangeLevel_MyGameStatus != STATUS_TitleLoadGamePostStartingSinglePlayer )
+	if( ( ChangeLevel_MyGameStatus != STATUS_PostStartingSinglePlayer && ChangeLevel_MyGameStatus != STATUS_SinglePlayer && ChangeLevel_MyGameStatus != STATUS_TitleLoadGamePostStartingSinglePlayer ) ||
+		EternityMode )	// Eternity: enemies are spawned at run time
 	{
 		NumInitEnemies = 0;
 		return true;
@@ -4503,575 +5134,12 @@ bool LoadEnemies( void )
 			fread( &Formationlink, sizeof( int16_t ), 1, fp );
 			fread( &GenerationDelay, sizeof( float ), 1, fp );
 
-			ModelNum = EnemyType;
 
 			if( (EnemyType != ENEMY_Boss_Exogenon) || (Exogenon_Num_StartPos == 0) )
 			{
-				if( EnemyTypes[ ModelNum ].ModelFilename[ 0 ] )
-				{
-					Get_Ext( EnemyTypes[ ModelNum ].ModelFilename, &Ext[ 0 ] );
-
-					if( !strcasecmp( &Ext[ 0 ], "MXA" ) )
-					{
-						if( EnemyTypes[ ModelNum ].ModelNumber != -1 )
-						{
-							ModelNum = EnemyTypes[ ModelNum ].ModelNumber;
-							Comp = NULL;
-						}
-						else
-						{
-							Msg( "Error loading enemy %s\n", &NewFilename[ 0 ] );
-							return( false );
-						}
-					}
-					else
-					{
-						if( !strcasecmp( &Ext[ 0 ], "MX" ) )
-						{
-							if( EnemyTypes[ ModelNum ].ModelNumber != -1 )
-							{
-								ModelNum = EnemyTypes[ ModelNum ].ModelNumber;
-								Comp = NULL;
-							}
-							else
-							{
-								Msg( "Error loading enemy %s\n", &NewFilename[ 0 ] );
-								return( false );
-							}
-						}
-						else
-						{
-							if( !strcasecmp( &Ext[ 0 ], "COB" ) )
-							{
-								if( EnemyTypes[ ModelNum ].ModelNumber != -1 )
-								{
-									TempNum = EnemyTypes[ ModelNum ].ModelNumber;
-
-									if( EnemyTypes[ ModelNum ].LevelSpecific )
-									{
-										sprintf( &TempFilename[ 0 ], "data\\levels\\%s\\bgobjects\\%s", &ShortLevelNames[ LevelNum ][ 0 ], EnemyTypes[ ModelNum ].ModelFilename );
-									}
-									else
-									{
-										sprintf( &TempFilename[ 0 ], "data\\bgobjects\\%s", EnemyTypes[ ModelNum ].ModelFilename );
-									}
-
-									Comp = LoadCompObj( &TempFilename[ 0 ], &Pos, &DirVector, Group,
-														&OverallTime, &MidTime, &TempNum, OWNER_ENEMY, Count );
-									if( Comp )
-									{
-										ModelNum = (u_int16_t) -1;
-									}
-									else
-									{
-										Msg( "Error loading enemy %s\n", &NewFilename[ 0 ] );
-										return( false );
-									}
-								}
-							}
-							else
-							{
-								Msg( "Error loading enemy %s\n", &NewFilename[ 0 ] );
-								return( false );
-							}
-						}
-					}
-				}
-				else
-				{
-					DebugPrintf( "Enemy %d has no model\n", ModelNum );
-				}
-
-				Enemy = InitOneEnemy( GenType, &Pos, &DirVector, &UpVector, Group, ModelNum, TriggerMod ,EnemyType , Network , Pickup , (u_int16_t) Formationlink , GenerationDelay ); //-1);
-
-				if( Enemy != NULL )
-				{
-					Enemy->Object.AnimSpeed = 1.0F;
-					Enemy->Object.AnimSeqs = EnemyTypes[EnemyType].AnimSeqs;
-					if( Enemy->Object.AnimSeqs ) Enemy->Object.CurAnimSeq = 0;
-					else Enemy->Object.CurAnimSeq = -1;
-					Enemy->Object.Components = Comp;
-
-					if( Comp )
-					{
-						Enemy->CompCollision = EnemyTypes[ EnemyType ].CompCollision;
-
-						GetCompObjBoundingBox( &MATRIX_Identity, &TempVector, Enemy->Object.Components, 1,
-											   Enemy->Object.OverallTime, &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
-
-						MaximizeBoundingBox( &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
-
-						if( !( Enemy->Status & ENEMY_STATUS_Enable ) )
-						{
-							SetCompObjModelsState( Comp, 1, false );
-						}
-					}
-					else
-					{
-						if( ModelNames[ ModelNum ].DoIMorph )
-						{
-							GetMXABoundingBox( &MxaModelHeaders[ ModelNum ], &MATRIX_Identity, &TempVector, &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
-							MaximizeBoundingBox( &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
-						}
-						else
-						{
-							GetMXBoundingBox( &ModelHeaders[ ModelNum ], &MATRIX_Identity, &TempVector, &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
-							MaximizeBoundingBox( &Enemy->Object.TopLeft, &Enemy->Object.BottomRight );
-						}
-					}
-
-					Enemy->Object.Time = 0.0F;
-					Enemy->Object.OverallTime = OverallTime;
-
-					switch( EnemyType )
-					{
-						case ENEMY_SnubTurret:
-							Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 2, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 3, 1, Comp );
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 0.0F;
-									TempComp->UserAxis.y = 1.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-							}
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 1.0F;
-									TempComp->UserAxis.y = 0.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-							}
-							break;
-
-						case ENEMY_BeamTurret:
-							Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 0, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 1, 1, Comp );
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 0.0F;
-									TempComp->UserAxis.y = 1.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-							}
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 1.0F;
-									TempComp->UserAxis.y = 0.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-								if( TempComp->UserAxis.x > 0.0F )			// Temp Fix;
-								{
-									TempComp->UserAxis.x = -TempComp->UserAxis.x;
-									TempComp->UserAxis.y = -TempComp->UserAxis.y;
-									TempComp->UserAxis.z = -TempComp->UserAxis.z;
-								}
-							}
-							break;
-
-						case ENEMY_DuelTurret:
-							Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 2, 1, Comp );
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 0.0F;
-									TempComp->UserAxis.y = 1.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-							}
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 1.0F;
-									TempComp->UserAxis.y = 0.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-								if( TempComp->UserAxis.x > 0.0F )			// Temp Fix;
-								{
-									TempComp->UserAxis.x = -TempComp->UserAxis.x;
-									TempComp->UserAxis.y = -TempComp->UserAxis.y;
-									TempComp->UserAxis.z = -TempComp->UserAxis.z;
-								}
-							}
-							break;
-
-						case ENEMY_PulseTurret:
-							Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 2, 1, Comp );
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 0.0F;
-									TempComp->UserAxis.y = 1.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-							}
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 1.0F;
-									TempComp->UserAxis.y = 0.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-								if( TempComp->UserAxis.x > 0.0F )			// Temp Fix;
-								{
-									TempComp->UserAxis.x = -TempComp->UserAxis.x;
-									TempComp->UserAxis.y = -TempComp->UserAxis.y;
-									TempComp->UserAxis.z = -TempComp->UserAxis.z;
-								}
-							}
-							break;
-
-						case ENEMY_MissileTurret:
-							Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 2, 1, Comp );
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 0.0F;
-									TempComp->UserAxis.y = 1.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-							}
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 1.0F;
-									TempComp->UserAxis.y = 0.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-								if( TempComp->UserAxis.x > 0.0F )			// Temp Fix;
-								{
-									TempComp->UserAxis.x = -TempComp->UserAxis.x;
-									TempComp->UserAxis.y = -TempComp->UserAxis.y;
-									TempComp->UserAxis.z = -TempComp->UserAxis.z;
-								}
-							}
-							break;
-
-						case ENEMY_LEADER_SnubBot:
-						case ENEMY_SnubBot:
-							Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 2, 1, Comp );
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 0.0F;
-									TempComp->UserAxis.y = 1.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-							}
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 1.0F;
-									TempComp->UserAxis.y = 0.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-
-								if( TempComp->UserAxis.x > 0.0F )			// Temp Fix;
-								{
-									TempComp->UserAxis.x = -TempComp->UserAxis.x;
-									TempComp->UserAxis.y = -TempComp->UserAxis.y;
-									TempComp->UserAxis.z = -TempComp->UserAxis.z;
-								}
-							}
-							break;
-
-						case ENEMY_AirMoble:
-						case ENEMY_AmmoDump:
-						case ENEMY_Max:
-							break;
-
-						case ENEMY_LEADER_LeviTank:
-						case ENEMY_LeviTank:
-							Enemy->Object.UserContComps[ TURRETCOMP_Base ] = NULL;
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 1, 1, Comp );
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 1.0F;
-									TempComp->UserAxis.y = 0.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-							}
-							break;
-
-						case ENEMY_LEADER_Mekton:
-						case ENEMY_Mekton:
-							Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 2, 1, Comp );
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 0.0F;
-									TempComp->UserAxis.y = 1.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-							}
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 1.0F;
-									TempComp->UserAxis.y = 0.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-
-								if( TempComp->UserAxis.x > 0.0F )			// Temp Fix;
-								{
-									TempComp->UserAxis.x = -TempComp->UserAxis.x;
-									TempComp->UserAxis.y = -TempComp->UserAxis.y;
-									TempComp->UserAxis.z = -TempComp->UserAxis.z;
-								}
-
-							}
-							break;
-
-						case ENEMY_GuardBot:
-							Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 3, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = GetCompObjAddress( 4, 1, Comp );
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 0.0F;
-									TempComp->UserAxis.y = 1.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-							}
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Gun ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Gun ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 1.0F;
-									TempComp->UserAxis.y = 0.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-
-								if( TempComp->UserAxis.x > 0.0F )			// Temp Fix;
-								{
-									TempComp->UserAxis.x = -TempComp->UserAxis.x;
-									TempComp->UserAxis.y = -TempComp->UserAxis.y;
-									TempComp->UserAxis.z = -TempComp->UserAxis.z;
-								}
-
-							}
-							break;
-
-						case ENEMY_LEADER_Legz:
-						case ENEMY_Legz:
-							Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 0.0F;
-									TempComp->UserAxis.y = 1.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-							}
-							break;
-
-						case ENEMY_LazerBot:
-						case ENEMY_LEADER_LazerBot:
-							Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
-							if( Enemy->Object.UserContComps[ TURRETCOMP_Base ] )
-							{
-								TempComp = Enemy->Object.UserContComps[ TURRETCOMP_Base ];
-								TempComp->UserControl = true;
-								if( !GetCompObjAxis( TempComp ) )
-								{
-									TempComp->UserAxis.x = 0.0F;
-									TempComp->UserAxis.y = 1.0F;
-									TempComp->UserAxis.z = 0.0F;
-									TempComp->UserAxisPoint.x = 0.0F;
-									TempComp->UserAxisPoint.y = 0.0F;
-									TempComp->UserAxisPoint.z = 0.0F;
-								}
-							}
-							break;
-
-						case ENEMY_Boss_Metatank:
-							Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 1, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = NULL;
-							Enemy->Object.UserContComps[ TURRETCOMP_Base + 2 ] = GetCompObjAddress( 2, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun + 2 ] = NULL;
-							Enemy->Object.UserContComps[ TURRETCOMP_Base + 4 ] = GetCompObjAddress( 3, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun+ 4 ] = NULL;
-							Enemy->Object.UserContComps[ TURRETCOMP_Base + 6 ] = GetCompObjAddress( 5, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun + 6 ] = NULL;
-
-							for( CompCount = 0; CompCount < 4; CompCount++ )
-							{
-								if( Enemy->Object.UserContComps[ CompCount * 2 ] )
-								{
-									TempComp = Enemy->Object.UserContComps[ CompCount * 2 ];
-									TempComp->UserControl = true;
-									if( !GetCompObjAxis( TempComp ) )
-									{
-										TempComp->UserAxis.x = 0.0F;
-										TempComp->UserAxis.y = 1.0F;
-										TempComp->UserAxis.z = 0.0F;
-										TempComp->UserAxisPoint.x = 0.0F;
-										TempComp->UserAxisPoint.y = 0.0F;
-										TempComp->UserAxisPoint.z = 0.0F;
-									}
-								}
-							}
-							break;
-
-						case ENEMY_Boss_Avatar:
-							Enemy->Object.UserContComps[ TURRETCOMP_Base ] = GetCompObjAddress( 4, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun ] = NULL;
-							Enemy->Object.UserContComps[ TURRETCOMP_Base + 2 ] = GetCompObjAddress( 5, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun + 2 ] = NULL;
-							Enemy->Object.UserContComps[ TURRETCOMP_Base + 4 ] = GetCompObjAddress( 3, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun+ 4 ] = NULL;
-							Enemy->Object.UserContComps[ TURRETCOMP_Base + 6 ] = GetCompObjAddress( 2, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun + 6 ] = NULL;
-							Enemy->Object.UserContComps[ TURRETCOMP_Base + 8 ] = GetCompObjAddress( 1, 1, Comp );
-							Enemy->Object.UserContComps[ TURRETCOMP_Gun + 8 ] = NULL;
-
-							for( CompCount = 0; CompCount < 5; CompCount++ )
-							{
-								if( Enemy->Object.UserContComps[ CompCount * 2 ] )
-								{
-									TempComp = Enemy->Object.UserContComps[ CompCount * 2 ];
-									TempComp->UserControl = true;
-									if( !GetCompObjAxis( TempComp ) )
-									{
-										TempComp->UserAxis.x = 0.0F;
-										TempComp->UserAxis.y = 1.0F;
-										TempComp->UserAxis.z = 0.0F;
-										TempComp->UserAxisPoint.x = 0.0F;
-										TempComp->UserAxisPoint.y = 0.0F;
-										TempComp->UserAxisPoint.z = 0.0F;
-									}
-								}
-							}
-							break;
-
-						case ENEMY_Boss_Nukecrane:
-						case ENEMY_Supressor:
-						case ENEMY_MineSweeper:
-						case ENEMY_Swarm:
-						case ENEMY_Shade:
-						case ENEMY_MineLayer:
-						case ENEMY_Hunter:
-							break;
-					}
-				}
-				else
+				Enemy = CreateEnemyOfType( EnemyType, GenType, &Pos, &DirVector, &UpVector, Group, TriggerMod, Network,
+										   Pickup, Formationlink, GenerationDelay, Count, &Failed );
+				if( Failed || ( Enemy == NULL ) )
 				{
 					fclose( fp );
 					Msg( "Error loading Enemies\n %s\n Unable to init enemy\n", &NewFilename[ 0 ] );
@@ -5109,6 +5177,10 @@ bool LoadEnemies( void )
 		}
 
 		fclose( fp );
+
+		Count = 0;
+		for( Enemy = FirstEnemyUsed; Enemy; Enemy = Enemy->NextUsed ) Count++;
+		DebugPrintf( "LoadEnemies: %d enemies in %s, %d created\n", NumInitEnemies, &NewFilename[ 0 ], Count );
 	}
 
 	// work out formation offsets....	
@@ -6001,6 +6073,7 @@ void EnemyCrawlUnderAiControl( ENEMY * Enemy )
 ===================================================================*/
 void EnemyTurretUnderPlayerControl( ENEMY * Enemy )
 {
+	(void) Enemy;
 }
 /*===================================================================
 	Procedure	:	Turret Enemy Under Ai Control...
@@ -6142,12 +6215,10 @@ void EnemyUnderLittleGeekControl( ENEMY * Enemy )
 ===================================================================*/
 void AutoMovement( OBJECT * Object , ENEMY * Enemy , bool AngleDecellBefore )
 {
-	VECTOR	ImpactPoint;
 	float	Speed;
 	VECTOR	Move_Off;	
 	VECTOR	Move_Dir;
 	QUAT	StepQuat;	
-	u_int16_t	ImpactGroup;
 	VECTOR	Bob;
 	BGOBJECT * BGObject;
 	VECTOR	ExtForce;
@@ -6208,7 +6279,9 @@ void AutoMovement( OBJECT * Object , ENEMY * Enemy , bool AngleDecellBefore )
 	Move_Off.y = 0.0F;
 	Move_Off.z = 0.0F;
 
-	if( !EnemyTypes[Enemy->Type].Behave.Flags & AI_BEHAVIOUR_NOBOB )
+	// FIXME: always false (! binds before &), so enemies never bob; probably meant
+	//        !( Flags & AI_BEHAVIOUR_NOBOB ). Kept as-is to not change gameplay.
+	if( ( !EnemyTypes[Enemy->Type].Behave.Flags ) & AI_BEHAVIOUR_NOBOB )
 	{
 		ObjectBob( Object , &Bob );
 		Move_Off.x += Bob.x - Object->LastBob.x;
@@ -6261,8 +6334,6 @@ void AutoMovement( OBJECT * Object , ENEMY * Enemy , bool AngleDecellBefore )
 		Move_Off.x = 0.0F; 
 		Move_Off.y = 0.0F; 
 		Move_Off.z = 0.0F;
-		ImpactPoint = Object->Pos;
-		ImpactGroup = Object->Group;
 		
 	}else{
 	
@@ -6314,7 +6385,7 @@ void AutoMovement( OBJECT * Object , ENEMY * Enemy , bool AngleDecellBefore )
 	}
 /*===================================================================컴컴
 			Set the Banking Matrix
-/*===================================================================컴컴*/
+===================================================================컴컴*/
 	MakeQuat( 0.0F , 0.0F , Object->Bank, &StepQuat );
 	QuatMultiply(  &Object->Quat , &StepQuat , &Object->FinalQuat );
 	QuatToMatrix( &Object->FinalQuat, &Object->FinalMat );
@@ -7107,6 +7178,7 @@ void RestrictMovement( ENEMY * Enemy , VECTOR * Move )
 ===================================================================*/
 bool Enemy2EnemyCollide( ENEMY * SEnemy , VECTOR * Move )
 {
+	(void) Move;
 	ENEMY * TEnemy;
 	float Move_Length;
 	VECTOR	Move_Dir;
@@ -7205,7 +7277,6 @@ bool Ship2EnemyCollide( u_int16_t i , VECTOR * Move_Off )
 	float Move_Length;
 	float Next_Move_Length;
 	VECTOR Move_Dir;
-	float OldMove;
 	VECTOR	inter;
 	VECTOR	inter2;
 	VECTOR	Norm_Move_Off;
@@ -7216,7 +7287,7 @@ bool Ship2EnemyCollide( u_int16_t i , VECTOR * Move_Off )
 
 	Norm_Move_Off = *Move_Off;
 	NormaliseVector( &Norm_Move_Off );
-	OldMove = VectorLength( &Ships[i].Move_Off);
+	VectorLength( &Ships[i].Move_Off);
 
 	TEnemy = FirstEnemyUsed;
 	
@@ -7750,12 +7821,14 @@ read_BlindSearchTime( FILE *f, char *last_token )
 static int
 read_ControlType( FILE *f, char *last_token )
 {
+	(void) f; (void) last_token;
 		return 0;
 }
 // Read the AiMode
 static int
 read_AiMode( FILE *f, char *last_token )
 {
+	(void) f; (void) last_token;
 		return 0;
 }
 // Read the PrimaryWeaponType
@@ -8190,11 +8263,9 @@ void AutoMovementFleshmorph( OBJECT * Object , ENEMY * Enemy )
 	VECTOR	Move_Dir;
 //	QUAT	StepQuat;	
 	VECTOR	StartPos;
-	u_int16_t	OldGroup;
 
 
 	StartPos = Object->Pos;
-	OldGroup = Object->Group;
 	AccellDecell( &Object->Speed.x , EnemyTypes[Enemy->Type].MoveRateDecell );
 	AccellDecell( &Object->Speed.y , EnemyTypes[Enemy->Type].MoveRateDecell );
 	AccellDecell( &Object->Speed.z , EnemyTypes[Enemy->Type].MoveRateDecell );
@@ -8255,14 +8326,11 @@ void AutoMovementFleshmorph( OBJECT * Object , ENEMY * Enemy )
 ===================================================================*/
 bool SplineAutoMovement( OBJECT * Object , ENEMY * Enemy )
 {
-	VECTOR	ImpactPoint;
 	VECTOR	Move_Off;	
-	u_int16_t	ImpactGroup;
 	BGOBJECT * BGObject;
 	VECTOR	ExtForce;
 	bool	HasBeenExternal;
 	VECTOR	StartPos;
-	u_int16_t	OldGroup;
 	float	ShieldModifier;
 	QUAT	StepQuat;
 	NODE * Node3;
@@ -8332,7 +8400,6 @@ bool SplineAutoMovement( OBJECT * Object , ENEMY * Enemy )
 	MakeQuat( 0.0F, 0.0F, 0.0F, &Enemy->Object.RotationForce );
 	
 	StartPos = Object->Pos;
-	OldGroup = Object->Group;
 	
 	// carry out movements
 	Move_Off.x = 0.0F;
@@ -8358,8 +8425,6 @@ bool SplineAutoMovement( OBJECT * Object , ENEMY * Enemy )
 		Move_Off.x = 0.0F; 
 		Move_Off.y = 0.0F; 
 		Move_Off.z = 0.0F;
-		ImpactPoint = Object->Pos;
-		ImpactGroup = Object->Group;
 	}else{
 		if ( Object->Group != (u_int16_t) -1 )
 		{
@@ -8413,7 +8478,7 @@ BYTE BodgePrimaryWeapon( BYTE Weapon, u_int16_t Pickup )
 				:	int16_t		NumModels so far
 	Output		:	u_int16_t		Model Number ( -1 if not found )
 ===================================================================*/
-u_int16_t FindDuplicateModel( int8_t * Filename, int16_t NumModels )
+u_int16_t FindDuplicateModel( char * Filename, int16_t NumModels )
 {
 	int16_t	Count;
 
@@ -8805,14 +8870,14 @@ bool Enemy_Save( FILE * fp )
 	
 
 	e = -1;
-	if( Enemy = FirstEnemyUsed )
+	if( ( Enemy = FirstEnemyUsed ) )
 	{
 		e = Enemy->Index;
 	}
 	fwrite( &e, sizeof( e ), 1, fp );
 
 	e = -1;
-	if( Enemy = FirstEnemyFree )
+	if( ( Enemy = FirstEnemyFree ) )
 	{
 		e = Enemy->Index;
 	}
@@ -8853,19 +8918,19 @@ bool Enemy_Save( FILE * fp )
 		}
 		fwrite( &e, sizeof( e ), 1, fp );
 		e = -1;
-		if( Node = Enemies[i].TNode )
+		if( ( Node = Enemies[i].TNode ) )
 		{
 			e = Node->NodeNum;
 		}
 		fwrite( &e, sizeof( e ), 1, fp );
 		e = -1;
-		if( Node = Enemies[i].NextTNode )
+		if( ( Node = Enemies[i].NextTNode ) )
 		{
 			e = Node->NodeNum;
 		}
 		fwrite( &e, sizeof( e ), 1, fp );
 		e = -1;
-		if( Node = Enemies[i].LastTNode )
+		if( ( Node = Enemies[i].LastTNode ) )
 		{
 			e = Node->NodeNum;
 		}
@@ -8895,37 +8960,37 @@ bool Enemy_Save( FILE * fp )
 		fwrite( &Enemies[i].Delay, sizeof( Enemies[i].Delay ), 1, fp );
 
 		e = -1;
-		if( Enemy = Enemies[i].PrevUsed )
+		if( ( Enemy = Enemies[i].PrevUsed ) )
 		{
 			e = Enemy->Index;
 		}
 		fwrite( &e, sizeof( e ), 1, fp );
 		e = -1;
-		if( Enemy = Enemies[i].NextUsed )
+		if( ( Enemy = Enemies[i].NextUsed ) )
 		{
 			e = Enemy->Index;
 		}
 		fwrite( &e, sizeof( e ), 1, fp );
 		e = -1;
-		if( Enemy = Enemies[i].PrevFree )
+		if( ( Enemy = Enemies[i].PrevFree ) )
 		{
 			e = Enemy->Index;
 		}
 		fwrite( &e, sizeof( e ), 1, fp );
 		e = -1;
-		if( Enemy = Enemies[i].NextFree )
+		if( ( Enemy = Enemies[i].NextFree ) )
 		{
 			e = Enemy->Index;
 		}
 		fwrite( &e, sizeof( e ), 1, fp );
 		e = -1;
-		if( Enemy = Enemies[i].NextInGroup )
+		if( ( Enemy = Enemies[i].NextInGroup ) )
 		{
 			e = Enemy->Index;
 		}
 		fwrite( &e, sizeof( e ), 1, fp );
 		e = -1;
-		if( Enemy = Enemies[i].PrevInGroup )
+		if( ( Enemy = Enemies[i].PrevInGroup ) )
 		{
 			e = Enemy->Index;
 		}
@@ -8938,7 +9003,7 @@ bool Enemy_Save( FILE * fp )
 		fwrite( &Enemies[i].DistanceToPointOnSlope, sizeof( Enemies[i].DistanceToPointOnSlope ), 1, fp );
 
 		e = -1;
-		if( Enemy = Enemies[i].FormationLink )
+		if( ( Enemy = Enemies[i].FormationLink ) )
 		{
 			e = Enemy->Index;
 		}
@@ -8948,27 +9013,27 @@ bool Enemy_Save( FILE * fp )
 
 
 		e = -1;
-		if( Node = Enemies[i].SplineNode1 )
+		if( ( Node = Enemies[i].SplineNode1 ) )
 		{
 			e = Node->NodeNum;
 		}
 		fwrite( &e, sizeof( e ), 1, fp );
 		e = -1;
-		if( Node = Enemies[i].SplineNode2 )
-		{
-			e = Node->NodeNum;
-		}
-		fwrite( &e, sizeof( e ), 1, fp );
-
-		e = -1;
-		if( Node = Enemies[i].SplineNode3 )
+		if( ( Node = Enemies[i].SplineNode2 ) )
 		{
 			e = Node->NodeNum;
 		}
 		fwrite( &e, sizeof( e ), 1, fp );
 
 		e = -1;
-		if( Node = Enemies[i].SplineNode4 )
+		if( ( Node = Enemies[i].SplineNode3 ) )
+		{
+			e = Node->NodeNum;
+		}
+		fwrite( &e, sizeof( e ), 1, fp );
+
+		e = -1;
+		if( ( Node = Enemies[i].SplineNode4 ) )
 		{
 			e = Node->NodeNum;
 		}
@@ -9313,13 +9378,13 @@ bool Object_Save( FILE * fp , OBJECT * Obj )
 
 
 	e = -1;
-	if( Node = Obj->NearestNode )
+	if( ( Node = Obj->NearestNode ) )
 	{
 		e = Node->NodeNum;
 	}
 	fwrite( &e, sizeof( e ), 1, fp );
 	e = -1;
-	if( Node = Obj->LastNearestNode )
+	if( ( Node = Obj->LastNearestNode ) )
 	{
 		e = Node->NodeNum;
 	}

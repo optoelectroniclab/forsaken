@@ -75,7 +75,7 @@ bool GetMXABoundingBox( MXALOADHEADER * DstMloadheader, MATRIX * Matrix, VECTOR 
 /*===================================================================
 	Global Variables
 ===================================================================*/
-int8_t * CompObjPath = "data\\bgobjects\\";
+char * CompObjPath = "data\\bgobjects\\";
 MODELNAME	*	ModNames = &ModelNames[ 0 ];
 
 /*===================================================================
@@ -85,7 +85,7 @@ MODELNAME	*	ModNames = &ModelNames[ 0 ];
 				:	bool			Level Specific?
 	Output		:	bool			true/false
 ===================================================================*/
-bool PreLoadCompObj( int8_t * path, u_int16_t * BaseModel, bool LevelSpecific )
+bool PreLoadCompObj( char * path, u_int16_t * BaseModel, bool LevelSpecific )
 {
 	int16_t		i;
 	FILE	*	fp;
@@ -194,7 +194,7 @@ bool PreLoadCompObj( int8_t * path, u_int16_t * BaseModel, bool LevelSpecific )
 				:	u_int16_t			OwnerID
 	Output		:	COMP_OBJ	*	Components
 ===================================================================*/
-COMP_OBJ * LoadCompObj( int8_t * path, VECTOR * Pos, VECTOR * Dir, u_int16_t Group,
+COMP_OBJ * LoadCompObj( char * path, VECTOR * Pos, VECTOR * Dir, u_int16_t Group,
 					    float * OverallTime, float * MidTime, u_int16_t * BaseModel,
 						u_int16_t OwnerType, u_int16_t OwnerID )
 {
@@ -320,7 +320,7 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 	VECTOR				BoxHalfSize;
 	ZONESIDE		*	SidesPtr;
 	int16_t				i;
-	int8_t				SFXFilename[ 256 ];
+	char				SFXFilename[ 256 ];
 
 	for( CompCount = 0; CompCount < NumComp; CompCount++ )
 	{
@@ -1301,7 +1301,6 @@ void ShowCompObjColZones( COMP_OBJ * Children, int16_t NumChildren, u_int16_t Gr
 	int16_t					Side;
 	ZONESIDE			*	Sides;
 	ANI_ZONES			*	ZonesPtr;
-	ANI_ZONE_SPHERE		*	AniZoneSpherePtr;
 	ANI_ZONE_BOX		*	AniZoneBoxPtr;
 	ANI_ZONE_POLYGONAL	*	AniZonePolyPtr;
 	ZONESIDE				ZoneSides[ 64 ];
@@ -1323,7 +1322,6 @@ void ShowCompObjColZones( COMP_OBJ * Children, int16_t NumChildren, u_int16_t Gr
 					switch( ZonesPtr->Type )
 					{
 						case ZONE_Sphere:
-							AniZoneSpherePtr = (ANI_ZONE_SPHERE *) ZonesPtr->Data;
 
 							NumSides = 0;
 							break;
@@ -1526,7 +1524,6 @@ void GetCompObjBoundingBoxChildren( COMP_OBJ * Children, int16_t NumChildren, MA
 	ANI_TRANSLATE	*	TransData;
 	ANI_ROTATE		*	RotData;
 	ANI_MORPH		*	MorphData;
-	ANI_PROPERTY	*	PropData;
 	float				Start;
 	float				Duration;
 	float				End;
@@ -1611,7 +1608,6 @@ void GetCompObjBoundingBoxChildren( COMP_OBJ * Children, int16_t NumChildren, MA
 								break;
 						
 							case TRANS_PROPERTY:
-								PropData = (ANI_PROPERTY *) Children->Trans[ Trans ].Data;
 								break;
 						}
 					}
@@ -2106,7 +2102,6 @@ void GetCompObjColBoundingBoxChildren( COMP_OBJ * Children, int16_t NumChildren,
 	ANI_TRANSLATE	*	TransData;
 	ANI_ROTATE		*	RotData;
 	ANI_MORPH		*	MorphData;
-	ANI_PROPERTY	*	PropData;
 	float				Start;
 	float				Duration;
 	float				End;
@@ -2191,7 +2186,6 @@ void GetCompObjColBoundingBoxChildren( COMP_OBJ * Children, int16_t NumChildren,
 								break;
 						
 							case TRANS_PROPERTY:
-								PropData = (ANI_PROPERTY *) Children->Trans[ Trans ].Data;
 								break;
 						}
 					}

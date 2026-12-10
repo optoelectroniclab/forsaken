@@ -204,7 +204,7 @@ void FixUV( LPTRIANGLE Tri, LPLVERTEX Vert, u_int16_t Tpage, LPLVERTEX Orig_Vert
 	static float u[ 3 ], v[ 3 ];
 	float du = 0.0f, dv = 0.0f;
 	int j = 0, k = 0;
-	int zu = 0, zv = 0, uz = 0, vz = 0;
+	int uz = 0, vz = 0;
 	float su = 0.0f, sv = 0.0f;
 	int Xsize = 0, Ysize = 0;
 
@@ -234,7 +234,6 @@ void FixUV( LPTRIANGLE Tri, LPLVERTEX Vert, u_int16_t Tpage, LPLVERTEX Orig_Vert
 	v[ 0 ] = Vert[ Tri->v1 ].tv;
 	v[ 1 ] = Vert[ Tri->v2 ].tv;
 	v[ 2 ] = Vert[ Tri->v3 ].tv;
-	zu = zv = 0;
 	for ( j = 0; j < 3; j++ )
 	{
 		k = ( j + 1 ) % 3;
@@ -243,12 +242,10 @@ void FixUV( LPTRIANGLE Tri, LPLVERTEX Vert, u_int16_t Tpage, LPLVERTEX Orig_Vert
 		if ( fabs( du * Xsize ) < SAME_UV )
 		{
 			uz = j;
-			zu++;
 		}
 		if ( fabs( dv * Ysize ) < SAME_UV )
 		{
 			vz = j;
-			zv++;
 		}
 	}
 /*
@@ -321,17 +318,12 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 	VERT		*	VertPnt;
 	VERTEXCELL  *	VertexCellPnt;
 	TRIANGLE		FacePnt; // was a pointer
-	LPTRIANGLE	TempFacePnt;
 	u_int16_t			exec_type;			// the type of execute buffer
-	u_int16_t			texture_type;			// the type of texture...0 normal  1 env
 	u_int16_t			num_vertices;		// overall number of verts
 	u_int16_t			num_triangle_groups;// number of triangle groups
 	u_int16_t			num_triangles;		// number of triangles in group
-	u_int16_t			group_vertex_start; // where in the vert list to start processing
-	u_int16_t			group_vertex_num;	// and how many to do...
 	u_int16_t			verts;
 	u_int16_t			portal;
-	u_int16_t			ExecSize;
 	LPOLDLVERTEX	lpLVERTEX2 = NULL;
 	LPLVERTEX	lpLVERTEX;
 	LPLVERTEX	lpBufStart = NULL;
@@ -340,7 +332,6 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 	int				indexOffset = 0;
 	int				ibIndex = 0;
 	int				numTriangles = 0;
-	int				tempInt = 0;
 	int				triangleCount = 0;
 	STARTPOS	  *	StartPosPnt;
 	int			i,e,o;
@@ -355,7 +346,6 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 	TANIMUV * TanimUV;
 	int * intPnt;
 	u_int16_t	num_animations;
-	u_int16_t	maxloops;
 	u_int16_t	animsize;
 	u_int16_t	NumColours;
 	u_int32_t	TempColour;
@@ -409,8 +399,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 			Mloadheader->Group[group].num_animating_polys[execbuf] = 0;
 			
 			int16Pnt = (int16_t *) Buffer;
-			ExecSize = 	*int16Pnt++;
-			ExecSize += 512;
+			int16Pnt++;
 			Buffer = (char *) int16Pnt;		
 			
 			Uint16Pnt = (u_int16_t *) Buffer;
@@ -503,7 +492,6 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 			Buffer = (char *) Uint16Pnt;
 
 			triangleCount = 0;
-			tempInt = 0;
 			tempBuffer = Buffer;
 
 			/* find out how many vertexes we'll need to load into our vertex buffer */
@@ -554,9 +542,9 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 			for ( i=0 ; i<num_triangle_groups; i++)
 			{
 				Uint16Pnt = (u_int16_t *) Buffer;
-				texture_type = *Uint16Pnt++;
-				group_vertex_start = *Uint16Pnt++;
-				group_vertex_num = *Uint16Pnt++;
+				Uint16Pnt++;
+				Uint16Pnt++;
+				Uint16Pnt++;
 				tpage = *Uint16Pnt++;
 				num_triangles = *Uint16Pnt++;    
 				Buffer = (char *) Uint16Pnt;
@@ -564,7 +552,6 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 				GroupTris[ group ] += num_triangles;
 	
 				MFacePnt = (MFACE *) Buffer;
-				TempFacePnt = (LPTRIANGLE ) lpIndices;
 	
 				/*	copy the faces data into the execute buffer	*/
 				for( e=0; e<num_triangles; e++)
@@ -605,7 +592,6 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 					//MFacePnt++;
 					MFacePnt++;
 					lpNormals++;
-					tempInt+=3;
 				}
 				//lpPointer = (LPVOID) FacePnt;
 				Buffer = (char *) MFacePnt;
@@ -986,7 +972,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 		for( i = 0 ; i < num_animations ; i++ )
 		{
 			frames = *Uint16Pnt++;
-			maxloops = *Uint16Pnt++;
+			Uint16Pnt++;
 			animsize = *Uint16Pnt++;
 			Mloadheader->AnimData.AnimSeq[i] = (u_int16_t *) malloc( animsize * sizeof( u_int16_t ) );
 			Uint16Pnt2 = Mloadheader->AnimData.AnimSeq[i];
@@ -1415,7 +1401,7 @@ bool PreMload( char * Filename, MLOADHEADER * Mloadheader  )
 	char		*	FileNamePnt;
 	u_int32_t			MagicNumber;
 	u_int32_t			VersionNumber;
-	int8_t			TempFilename[ 256 ];
+	char			TempFilename[ 256 ];
 
 	DebugPrintf("Loading Level: %s\n",Filename);
 
@@ -1684,6 +1670,7 @@ float IsGroupVisibleSoundInfo( MLOADHEADER * Mloadheader , u_int16_t group , u_i
 ===================================================================*/
 float IsGroupVisibleSoundInfo2( MLOADHEADER * Mloadheader , u_int16_t group , u_int16_t group2 )
 {
+	(void) group;
 	u_int16_t i;
 	float Distance;
 	float Min;
@@ -1768,6 +1755,7 @@ float IsGroupVisibleSoundInfo3( MLOADHEADER * Mloadheader , u_int16_t group , u_
 ===================================================================*/
 void InitSoundInfo( MLOADHEADER * Mloadheader )
 {
+	(void) Mloadheader;
 #if MXV_VERSION_NUMBER <= 2
 	u_int16_t i,e;
 	// Find any groups that a group can see and any groups that are connected to those groups...

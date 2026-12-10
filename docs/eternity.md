@@ -1,0 +1,138 @@
+# Eternity mode: survey and design
+
+## How single-player creates enemies today
+
+Enemies are static level content. Nothing is generated at run time.
+
+1. **Model preload** (`PreLoadEnemies`, enemies.c; called from `ChangeLevel` in oct2.c).
+   - Reads `data/levels/<lvl>/<lvl>.NME`.
+   - For every enemy *type* used there, registers the model in `ModelNames[]`:
+     - `.MX` / `.MXA`: plain or morphing mesh.
+     - `.COB`: component object, via `PreLoadCompObj`.
+   - Stores the model index in `EnemyTypes[type].ModelNumber`.
+   - Model slots are only allocated during this preload phase, so a type that was not preloaded cannot be spawned later.
+2. **Instance creation** (`LoadEnemies`, at `STATUS_ChangeLevelPostInitView`).
+   - Reads the `.NME` again. Each record holds: group, type, generation type, position, direction and up vectors, trigger, node-network mask, held pickup, formation link, generation delay.
+   - Calls `InitOneEnemy` for each record, then does type-specific setup:
+     - bounding box;
+     - animation sequences;
+     - turret and crawler component pointers (`UserContComps`).
+3. **Activation.**
+   - `ENEMY_GENTYPE_Initialised` enemies are active immediately.
+   - `Time` and `Triggered` enemies stay dormant until a timer or a level trigger (`.TRG`) calls `EnableEnemy`.
+   - `EnableEnemy` only accepts indices below `NumInitEnemies`, i.e. enemies from the file.
+4. **Behaviour** (`ProcessEnemies`, ai*.c).
+   - Flying and crawling AI navigate an authored node network, `<lvl>.NOD`, which `Nodeload` loads.
+   - `AIMODE_FOLLOWPATH` dereferences `Object.NearestNode` without a NULL check (aifollow.c), so path-following enemies **require** a node network.
+5. **Death.** `KillUsedEnemy`:
+   - counts `NumKilledEnemies`;
+   - drops the held pickup plus a random ammo pickup;
+   - frees the guns and the slot (`MAXENEMIES` slots in total).
+6. **Gating.** `PreLoadEnemies` and `LoadEnemies` only do anything when `ChangeLevel_MyGameStatus` is one of the single-player statuses.
+
+## What multiplayer maps have (and lack)
+
+| file | SP levels | MP levels (battle.dat) | use for Eternity |
+|------|-----------|------------------------|------------------|
+| `.NME` enemies | yes | **no** | replaced by the run-time spawner |
+| `.NOD` AI nodes | yes | **no** | generated at load time |
+| `.STP` start positions | yes | yes (16–32) | player spawn/respawn; node and spawn candidates |
+| `.PIC` pickup positions | yes | yes | node and spawn candidates |
+| portals / groups (`.MXV`) | yes | yes | areas, plus `ConnectedGroups()` adjacency; portal centroids become nodes |
+
+All enemy models are global, not level-specific, so any type can be preloaded on any map:
+
+- **Flying AI:** Swarm, Shade, Hunter, Supressor, MineSweeper, MineLayer, AirMoble, and the 16 AI bikers using the player bike models.
+- **Crawling AI:** SnubBot, LazerBot, Mekton, Legz, GuardBot.
+- **Turrets** are left out: they need wall mounts.
+
+## Implementation
+
+### Game flow
+
+- **Status.** Eternity is a single-player game (`STATUS_SinglePlayer`) with the global `EternityMode` set (eternity.c). It uses the normal lives, HUD, respawn and pause handling and needs no network code.
+- **Level.** The fixed multiplayer level `ETERNITY_LEVEL` ("storm", eternity.h) from `battle.dat`. `EternitySetupGame` selects it, sets 5 lives and resets kills and wave.
+- **Start.**
+  - Menu: start menu disc 3 "Eternity" opens `MENU_NEW_StartEternity` on the right VDU (level name, short description, "start"). "Start" goes through `MENU_NEW_BetweenLevels`, like a single-player game.
+  - Command line: `-Eternity` (`QUICKSTART_Eternity`) starts the level directly.
+- **Leaving the mode.** Choosing Single Player, Load Game (it calls `InitSinglePlayerGame`) or Death Match clears `EternityMode`.
+- **No save games.** The in-game menu hides Save Game and Load Game in Eternity.
+
+### Enemies
+
+- **Preload.** `PreLoadEnemies` registers the models of the Eternity pool (`EternityPreLoadEnemies`) instead of reading a `.NME`. `LoadEnemies` creates nothing.
+- **Shared code.** The per-type model registration and the per-instance setup were factored out of the `.NME` loops, so the file loader and the spawner use the same code: `PreLoadEnemyTypeModel`, `CreateEnemyOfType` (enemies.c).
+- **Pool** (`EternityPool`, with the first wave each type appears in):
+
+  | wave | types |
+  |------|-------|
+  | 1 | Hunter, SnubBot, AirMoble, LazerBot |
+  | 2 | Swarm, Shade |
+  | 3 | Supressor, Legz |
+  | 4 | MineLayer, Mekton, bikers Beard and LA Jay |
+  | 5 | bikers ExCop and Foetoid |
+  | 6 | GuardBot, biker HK5 |
+  | 7 | biker Cerbero |
+
+### Node network
+
+Multiplayer levels have no `.NOD`, so `EternityStartLevel` generates one after the level is loaded (`NodeGenerate`, node.c).
+
+- **Candidate points**, each checked with `PointInsideSkin` and merged when closer than 2 ship radii:
+  - start positions and pickup positions;
+  - group centres;
+  - portal centroids, pushed 3 ship radii into the group along the portal normal, so the points on both sides of an opening see each other;
+  - a coarse grid inside every group (about 12 points per group, at least 8 ship radii apart), as waypoints around corners.
+- **Links.**
+  - Each node links to its nearest nodes in the same or a connected group when a sphere of half a ship radius fits through (`AI_ClearLOSNonZeroNonObject`), up to 8 links.
+  - A node without any link falls back to a plain line of sight.
+  - Then separate pieces are joined, shortest pair first (Kruskal), by a plain line of sight.
+- **Distances.** The all-pairs table (`NodeArray`) is computed with Floyd-Warshall instead of the recursive `SetNetworkDistance`.
+- **Result on storm.** 499 nodes and about 2200 links, built in about 0.3 s. One area behind an opening that no line of sight passes (Dribble01, 35 nodes) and a one-node alcove stay separate pieces. The log lists them.
+
+### Spawner
+
+`ProcessEternity` is called every frame from `MainRoutines` and works every 0.5 s. An *area* is a level group.
+
+- **Grace time.** Nothing spawns for 3 s after the level starts or the player respawns.
+- **Approached areas.** These are the player's group and the groups connected to it.
+- **Spawning.** Each approached area below its enemy limit, whose cool-down has run out, gets an enemy at a node in that area. The node must be:
+  - at least 16 ship radii from the player;
+  - out of the player's line of sight;
+  - not within 3 ship radii of another enemy.
+
+  At most 2 enemies spawn per step. When an area reaches its limit, it gets a cool-down.
+- **Limits by wave.**
+  - Alive at once: 4 + 2 × wave, at most 32.
+  - Per area: 1 + (wave + 1) / 2, at most 5.
+  - Area cool-down: 20 s − 1.5 s × wave, at least 6 s.
+- **Quiet removal.** An enemy that has been for 15 s in an area that is not the player's group, a connected group or a visible group is removed with `EternityQuietKill` set. `KillUsedEnemy` then skips the kill count and pickup drops.
+- **Waves.**
+  - The wave is 1 + kills / 8.
+  - Every 25 kills give an extra life, up to 9.
+  - Messages: "ETERNITY WAVE n" and "EXTRA LIFE".
+- **Respawn.** `InitShipStartPos` uses `EternityRespawnPos`: the start position farthest from the enemies, with some randomness.
+- **Pickups.**
+  - Pickups use the multiplayer rules, so collected weapons and ammo regenerate.
+  - Ammo dropped by killed enemies expires after 10–20 s instead of staying forever.
+
+### Start menu
+
+- **Discs.** The start device has exactly six disc models, and their labels are painted textures selected by polyanim frames in the disc models.
+  - Disc 3 shows ETERNITY (new frames 16/17 in `disc3.mx`; art in `m-ptext3.png`, right column rows 9–10).
+  - Disc 4 shows SETUP BIKER (new frames 8/9 in `disc4.mx`; art copied into the unused magenta block of `m-tpaged.png`).
+  - Load Game moved to the single-player submenu: disc 4 is LOAD GAME (existing frame 0), disc 5 is BACK (existing frame 3).
+  - The data changes are in the forsaken-data checkout (`data/`).
+- **Initial labels.** The labels shown before any menu change are now taken from `MENU_NEW_Start` (`SetTextures`) instead of hard-coded frames.
+
+## Testing
+
+All tests run on a hidden desktop (`tools/hiddenrun`), with OpenAL writing to a WAV file instead of the speakers. Nothing appears on the user's desktop.
+
+- **hiddenrun.** `hiddenrun -t <s> -i <s> -o <prefix> -- projectx.exe -Window -log -Debug ...`. `-i` (new) captures the window every *i* seconds.
+- **Scripted keys.** `-TestKeys "<ms>:<key>,..."` (debug builds, `testkeys.c`) pushes key presses into the game's own SDL event queue. Example: `-TestKeys "12000:down,1500:down,3000:return,5000:return"` selects Eternity in the start menu and starts it.
+- **Test drive.** `-EternityTour` (debug builds, `eternity_test.c`) starts Eternity with god mode on. It moves the player to a new area every 8 s and destroys the nearest visible enemy every 2 s through the normal damage path. Everything is logged with the prefix `EternityTour:`. `-EternityTourOnly` does the same without the quick start, for example after `-TestKeys`.
+- **Results (2026-12-10).**
+  - Menu path: the start menu shows ETERNITY, the Eternity VDU screen appears, and the level starts.
+  - A 2.5-minute tour reached wave 4. There were 83 spawns of 11 types, including bikers and Mekton, and 47 quiet removals. No errors.
+  - A normal single-player level (vol2) still loads all 48 enemies from its `.NME`.

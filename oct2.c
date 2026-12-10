@@ -58,6 +58,7 @@
 #include "render.h"
 #include "input.h"
 #include "oct2.h"
+#include "eternity.h"
 
 #ifdef SHADOWTEST
 #include "triangles.h"
@@ -691,23 +692,23 @@ bool DispTracker( void ); // bjd
 #define Far   ( 49152.0F * GLOBAL_SCALE )
 #define MinNear ( 50.0F * GLOBAL_SCALE )
 
-RENDERMATRIX proj = {
+RENDERMATRIX proj = { { {
     RENDERVAL(2.0), RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(0.0),
     RENDERVAL(0.0), RENDERVAL(2.0), RENDERVAL(0.0), RENDERVAL(0.0),
     RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(Far/(Far-Near)), RENDERVAL(1.0),
-    RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(-Far*Near/(Far-Near)), RENDERVAL(0.0) };
+    RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(-Far*Near/(Far-Near)), RENDERVAL(0.0) } } };
 
-RENDERMATRIX panelproj = {
+RENDERMATRIX panelproj = { { {
     RENDERVAL(2.0), RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(0.0),
     RENDERVAL(0.0), RENDERVAL(2.0), RENDERVAL(0.0), RENDERVAL(0.0),
     RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(Far/(Far-Near)), RENDERVAL(1.0),
-    RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(-Far*Near/(Far-Near)), RENDERVAL(0.0) };
+    RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(-Far*Near/(Far-Near)), RENDERVAL(0.0) } } };
 
-RENDERMATRIX trackerproj = {
+RENDERMATRIX trackerproj = { { {
     RENDERVAL(2.0), RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(0.0),
     RENDERVAL(0.0), RENDERVAL(2.0), RENDERVAL(0.0), RENDERVAL(0.0),
     RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(Far/(Far-Near)), RENDERVAL(1.0),
-    RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(-Far*Near/(Far-Near)), RENDERVAL(0.0) };
+    RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(-Far*Near/(Far-Near)), RENDERVAL(0.0) } } };
 
 MATRIX  ProjMatrix = {
     RENDERVAL(2.0), RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(0.0),
@@ -736,19 +737,19 @@ MATRIX  ProjMatrix = {
  */
 
 RENDERMATRIX view;
-RENDERMATRIX identity = {
+RENDERMATRIX identity = { { {
     RENDERVAL(1.0), RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(0.0),
     RENDERVAL(0.0), RENDERVAL(1.0), RENDERVAL(0.0), RENDERVAL(0.0),
     RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(1.0), RENDERVAL(0.0),
     RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(1.0)
-};
+} } };
 
-RENDERMATRIX world = {
+RENDERMATRIX world = { { {
     RENDERVAL(1.0), RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(0.0),
     RENDERVAL(0.0), RENDERVAL(1.0), RENDERVAL(0.0), RENDERVAL(0.0),
     RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(1.0), RENDERVAL(0.0),
     RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(0.0), RENDERVAL(1.0)
-};
+} } };
 
 void stereo_adjust( RENDERMATRIX *m )
 {
@@ -771,6 +772,8 @@ void stereo_adjust( RENDERMATRIX *m )
 	case ST_RIGHT:
 		left += offset;
 		right += offset;
+		break;
+	default:
 		break;
 	}
 
@@ -854,7 +857,7 @@ void SetViewportError( char *where, render_viewport_t *vp )
     //"xmax=%f ymax=%f\n"
     "zmin=%f zmax=%f\n",
     where,
-    sizeof( *vp ),
+    (int) sizeof( *vp ),
     vp->X, vp->Y,
     vp->Width, vp->Height,
     vp->ScaleX, vp->ScaleY,
@@ -1246,8 +1249,6 @@ ResizeViewport( void )
 	int left, top;
 	int width, height;
 	int maxwidth, maxheight;
-	bool  NewDrawPanel;
-	bool  NewDrawSimplePanel;
 	float scale = 1.0F;
   
 	InsideResizeViewport = true;
@@ -1263,7 +1264,6 @@ ResizeViewport( void )
     }
 	maxwidth = render_info.window_size.cx;
 
-	NewDrawSimplePanel = false;
   
 	maxheight = render_info.window_size.cy;
 
@@ -1277,7 +1277,6 @@ ResizeViewport( void )
 		}
 		height = (int) floor( maxheight * scale );
 
-		NewDrawPanel = false;
 
 		left = ( ( maxwidth - width ) >> 1 ) & ~1;
 		top = ( ( maxheight - height ) >> 1 ) & ~1;
@@ -1288,19 +1287,16 @@ ResizeViewport( void )
 		height = maxheight;
 		if ( scale > 1.11F )
 		{
-			NewDrawPanel = true;
 			scale = 1.2F;
 		}
 		else
 		{
-			NewDrawPanel = false;
 		}
 		left = 0;
 		top = 0;
 	}
 
 	// This disables the 3d panel...
-	NewDrawPanel = DrawPanel;
 
 	viewport.X = left;
 	viewport.Y = top;
@@ -1519,7 +1515,7 @@ void DrawSimplePanel()
 	int right = render_info.window_size.cx - FontWidth*5;
 	int top   = render_info.window_size.cy - FontHeight*30;
 	int energy;
-	u_int8_t Count; u_int8_t pos = 0;
+	u_int8_t Count;
  	u_int8_t r = Colourtrans[HUDColour][0];
 	u_int8_t g = Colourtrans[HUDColour][1];
 	u_int8_t b = Colourtrans[HUDColour][2];
@@ -2488,8 +2484,8 @@ bool RenderScene( void )
   // the main menu screen
   case STATUS_Title:
 	DebugState("STATUS_Title\n");
+	// fall through
 
-  // ??
   case STATUS_BetweenLevels:
 	if(MyGameStatus != STATUS_Title)
 		DebugState("STATUS_BetweenLevels\n");
@@ -3736,6 +3732,9 @@ bool RenderScene( void )
 	DebugState("STATUS_PostStartingSinglePlayer\n");
 
     smallinitShip( WhoIAm );
+
+    if( EternityMode )
+      EternityStartLevel();
 	//    if( CountDownOn )
 	//    {
 	//      CreateCountdownDigits();
@@ -3950,6 +3949,14 @@ void MainRoutines( void )
   FirePrimary();
   FireSecondary();
   ProcessEnemies();
+  if( EternityMode && ( MyGameStatus == STATUS_SinglePlayer ) )
+  {
+    ProcessEternity();
+#ifdef DEBUG_ON
+    if( EternityTour )
+      ProcessEternityTour();
+#endif
+  }
   ProcessSpotFX();
   ProcessPrimaryBullets();
   ProcessSecondaryBullets();
@@ -4556,6 +4563,7 @@ void ShowInGameStats()
 void PaintBackground( rect_t * box ) // pass NULL to black out all of the screen
 
 {
+	(void) box;
 	/* would simply blit the area defined by box on the backbuffer to black */
 }
 
@@ -4630,7 +4638,7 @@ void DisplayNetworkInfo()
 
 			top_offset+=row_height;
 			
-			sprintf( (char*) &buf[0] ,"PING: %d LOSS: %d LOST: %d", 
+			sprintf( (char*) &buf[0] ,"PING: %lu LOSS: %lu LOST: %lu", 
 				Ships[ShipID].network_player->ping,
 				Ships[ShipID].network_player->packet_loss,
 				Ships[ShipID].network_player->packets_lost);
@@ -5563,9 +5571,6 @@ void CalculateFramelag( void )
 bool DispTracker( void ) // bjd
 {
 	u_int16_t      i;
-	XYRECT     dummy;
-	render_viewport_t newviewport;
-	float       screen_width, screen_height;
 	VECTOR      TempVector;
 	MATRIX      TempMatrix;
 	float       TargetDistance;
@@ -5799,28 +5804,12 @@ bool  InitStatsDisplay()
 ===================================================================*/
 bool StatsDisplay()
 {
-  rect_t    src;
-  rect_t    dest;
-  point_t	destp;
-  int x,y;
 
   char buf[256];
 
   //  Blt Background
-  src.top = 0;
-  src.left = 0;
-  src.right = render_info.window_size.cx;
-  src.bottom = render_info.window_size.cy;
-  x = 0;
-  y = 0;
 
-  dest.top = 0;
-  dest.bottom = render_info.window_size.cy;
-  dest.left = 0;
-  dest.right = render_info.window_size.cx;
       
-  destp.x = dest.left;
-  destp.y = dest.top;
 
   if( !GameCompleted )
   {
@@ -5956,7 +5945,7 @@ void RenderSnapshot( void )
         :   u_int32_t    x1, y1, x2 ,y2 ( Portion of Screen )
   Output    :   bool    True/False
 ===================================================================*/
-bool SavePPM( u_int8_t * Filename, u_int8_t * ScreenPtr, u_int32_t Width, u_int32_t Height, u_int32_t BytesPerPixel,
+bool SavePPM( char * Filename, u_int8_t * ScreenPtr, u_int32_t Width, u_int32_t Height, u_int32_t BytesPerPixel,
         u_int32_t LineSize, u_int32_t RedMask, u_int32_t GreenMask, u_int32_t BlueMask,
         u_int32_t x1, u_int32_t y1, u_int32_t x2, u_int32_t y2 )
 {
@@ -5965,7 +5954,7 @@ bool SavePPM( u_int8_t * Filename, u_int8_t * ScreenPtr, u_int32_t Width, u_int3
   u_int8_t   Red, Green, Blue;
   int16_t   RedShift, GreenShift, BlueShift;
   u_int8_t * LinePtr;
-  int8_t    Header[ 256 ];
+  char    Header[ 256 ];
   FILE  * fp;
   int16_t   i;
   u_int32_t    Val;
@@ -6061,8 +6050,9 @@ bool SavePPM( u_int8_t * Filename, u_int8_t * ScreenPtr, u_int32_t Width, u_int3
   Input   :   int8_t  * Filename
   Output    :   bool    True/False
 ===================================================================*/
-bool SaveSnapShot( int8_t * Filename )
+bool SaveSnapShot( char * Filename )
 {
+	(void) Filename;
 	return true;
 #if 0 // bjd
   HRESULT     hr;

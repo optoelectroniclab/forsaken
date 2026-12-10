@@ -103,7 +103,7 @@ bool ExternalForcesLoad( char * Filename )
 		Msg( "External Forces Load Error reading %s\n", Filename );
 		return( false );
 	}
-	u_int32Pnt = (int32_t *) Buffer;
+	u_int32Pnt = (u_int32_t *) Buffer;
 	MagicNumber = *u_int32Pnt++;
 	VersionNumber = *u_int32Pnt++;
 	Buffer = (char *) u_int32Pnt;

@@ -224,11 +224,9 @@ void AI_AIR_FORMATION( register ENEMY * Enemy )
 ===================================================================*/
 void AI_LITTLEGEEK_FORMATION( register ENEMY * Enemy )
 {
-	OBJECT * SObject;
 	VECTOR		Offset;
 	VECTOR		TargetPos;
 	ENEMY * LinkEnemy;
-	SObject = &Enemy->Object;
 	// Is it time to think???
 	AI_THINK( Enemy , false ,false);
 

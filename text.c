@@ -261,11 +261,13 @@ int Print4x5TextSmall( char * Text , int x , int y , int color )
 		FontWidth = 8.0F;
 		TextScaleSlider.value = 0;
 
-		Print4x5Text( Text , x , y , color );
+		int result = Print4x5Text( Text , x , y , color );
 
 		FontHeight = OldFontHeight;
 		FontWidth = OldFontWidth;
 		TextScaleSlider.value = oldScale;
+
+		return result;
 }
 
 /*===================================================================
@@ -312,11 +314,8 @@ void PrintClipped4x5Text( char * Text , int x , int y , int col )
 {
 	u_int8_t num;
 	u_int8_t r , g , b;
-	int dummy;
 
 
-	if (x < 0)
-		dummy = 0;
 
 	r = Colourtrans[col][0];
 	g = Colourtrans[col][1];
@@ -651,7 +650,6 @@ void PrintScoreSort( void )
 	bool teamleft[MAX_TEAMS];
 	int i,e, pos;
 	int16_t TeamBounty[MAX_TEAMS];
-	int TeamBadConnection[MAX_TEAMS];
 	char buf[256];
 	int col;
 	u_int16_t scorewidth = 1;

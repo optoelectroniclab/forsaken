@@ -280,6 +280,8 @@
     <ClCompile Include="controls.c" />
     <ClCompile Include="demo.c" />
     <ClCompile Include="enemies.c" />
+    <ClCompile Include="eternity.c" />
+    <ClCompile Include="eternity_test.c" />
     <ClCompile Include="extforce.c" />
     <ClCompile Include="file.c" />
     <ClCompile Include="goal.c" />
@@ -319,6 +321,7 @@
     <ClCompile Include="sfx.c" />
     <ClCompile Include="ships.c" />
     <ClCompile Include="singleplayer.c" />
+    <ClCompile Include="testkeys.c" />
     <ClCompile Include="skin.c" />
     <ClCompile Include="sound_dsound.c" />
     <ClCompile Include="sound_openal.c" />
@@ -392,6 +395,8 @@
     <ClInclude Include="include\sfx.h" />
     <ClInclude Include="include\ships.h" />
     <ClInclude Include="singleplayer.h" />
+    <ClInclude Include="eternity.h" />
+    <ClInclude Include="testkeys.h" />
     <ClInclude Include="include\skin.h" />
     <ClInclude Include="include\sphere.h" />
     <ClInclude Include="include\spotfx.h" />

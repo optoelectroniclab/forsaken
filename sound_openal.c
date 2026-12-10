@@ -19,18 +19,18 @@ struct {
 	int playing;
 } stats;
 
-#define MAX_PATH 500
+#define SOUND_MAX_PATH 500
 
 struct sound_buffer_t {
 	ALuint id;
-	char path[MAX_PATH];
+	char path[SOUND_MAX_PATH];
 };
 
 struct sound_source_t {
 	ALuint id;
 	ALuint buffer;
 	bool playing;
-	char path[MAX_PATH];
+	char path[SOUND_MAX_PATH];
 };
 
 //
@@ -284,6 +284,9 @@ sound_buffer_t * sound_load(char *path)
 	ALenum error;
 	ALenum format;
 	SDL_AudioSpec wav_spec;
+	// keep the length separate from wav_spec: SDL_LoadWAV also fills wav_spec,
+	// and sdl12-compat overwrites wav_spec.size after storing the length (-> 0 bytes)
+	Uint32 wav_length = 0;
 	u_int8_t *wav_buffer;
 	sound_buffer_t * buffer;
 	char * file_path = convert_path(path);
@@ -295,7 +298,7 @@ sound_buffer_t * sound_load(char *path)
 		DebugPrintf("sound_load: failed to malloc buffer\n");
 		return 0;
 	}
-	strncpy(buffer->path,file_path,MAX_PATH-1);
+	strncpy(buffer->path,file_path,SOUND_MAX_PATH-1);
 
 	// clear error code
 	alGetError();
@@ -309,7 +312,7 @@ sound_buffer_t * sound_load(char *path)
 		return NULL;
 	}
 
-	if( SDL_LoadWAV(file_path, &wav_spec, &wav_buffer, &wav_spec.size) == NULL )
+	if( SDL_LoadWAV(file_path, &wav_spec, &wav_buffer, &wav_length) == NULL )
 	{
 		DebugPrintf("Could not open: %s\n", SDL_GetError());
 		alDeleteBuffers( 1, &buffer->id );
@@ -323,7 +326,7 @@ sound_buffer_t * sound_load(char *path)
 		if(wav_spec.format == AUDIO_S8)
 		{
 			int i;
-			for(i = 0; i < (int) wav_spec.size; i++)
+			for(i = 0; i < (int) wav_length; i++)
 				wav_buffer[i] ^= 0x80; // converts S8 to U8
 			DebugPrintf("sound_buffer: converted s8 to u8\n");
 		}
@@ -340,7 +343,7 @@ sound_buffer_t * sound_load(char *path)
 		if(wav_spec.format == AUDIO_U16)
 		{
 			int i;
-			for(i = 0;i < (int)wav_spec.size/2;i++)
+			for(i = 0;i < (int)wav_length/2;i++)
 				((u_int16_t*)wav_buffer)[i] ^= 0x8000; // converts U16 to S16
 			DebugPrintf("sound_buffer: converted u16 to s16\n");
 		}
@@ -353,7 +356,7 @@ sound_buffer_t * sound_load(char *path)
 	}
 
 	// Copy data into AL Buffer 0
-	alBufferData(buffer->id,format,wav_buffer,wav_spec.size,wav_spec.freq);
+	alBufferData(buffer->id,format,wav_buffer,wav_length,wav_spec.freq);
 	if ((error = alGetError()) != AL_NO_ERROR)
 	{
 		DebugPrintf("alBufferData: %s\n", alGetString(error));
@@ -367,8 +370,8 @@ sound_buffer_t * sound_load(char *path)
 	SDL_FreeWAV(wav_buffer);
 
 	stats.buffers++;
-	DebugPrintf("sound_load: buffers %d sources %d playing %d buffer %d\n",
-				stats.buffers,stats.sources,stats.playing,buffer);
+	DebugPrintf("sound_load: buffers %d sources %d playing %d buffer %u bytes %u\n",
+				stats.buffers,stats.sources,stats.playing,buffer->id,(unsigned)wav_length);
 
 	return buffer;
 }
@@ -392,7 +395,7 @@ sound_source_t * sound_source( sound_buffer_t * buffer )
 	}
 	source->playing = false;
 	source->buffer = buffer->id;
-	strncpy(source->path,buffer->path,MAX_PATH);
+	strncpy(source->path,buffer->path,SOUND_MAX_PATH);
 
 	// clear errors
 	alGetError();

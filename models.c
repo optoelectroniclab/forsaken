@@ -128,7 +128,7 @@ u_int16_t	FirstModelFree;
 int16_t	NextNewModel = -1;
 bool	ShowBoundingBoxes = false;
 
-int8_t	*	ModelPath = "data\\models\\";
+char	*	ModelPath = "data\\models\\";
 
 MXLOADHEADER ModelHeaders[MAXMODELHEADERS];
 
@@ -782,8 +782,8 @@ extern	int16_t		LevelNum;
 bool PreInitModel( /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME *NamePnt ) // bjd
 {
 	int			i;
-	int8_t		TempFilename[ 256 ];
-	int8_t		Ext[ 32 ];
+	char		TempFilename[ 256 ];
+	char		Ext[ 32 ];
 
 	for( i = 0 ; i < MAXMODELHEADERS ; i++ )
 	{
@@ -848,7 +848,7 @@ bool PreInitModel( /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME *NamePnt ) // bjd
 bool InitModel( /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt) // bjd
 {
 	int i;
-	int8_t		TempFilename[ 256 ];
+	char		TempFilename[ 256 ];
 	VECTOR		TempVector = { 0.0F, 0.0F, 0.0F };
 	VECTOR		TopLeft;
 	VECTOR		BottomRight;
@@ -1134,7 +1134,6 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
 	VECTOR	TempVector;
 	QUAT	TempQuat;
 	MATRIX	TempMatrix, TempRotMatrix;
-	VECTOR	x1, x2;
 	u_int16_t	ClipGroup;
 	float r , g , b;
 	bool	InTitle;
@@ -1357,10 +1356,6 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
 								}
 							}
 
-							x1.x = 0.0F;
-							x1.y = 0.0F;
-							x1.z = 0.0F;
-							x2 = x1;
 
 #ifndef FINAL_RELEASE
 							CreateMXABoundingBox( &MxaModelHeaders[ ModelNum ],	&Models[i].Mat, &Models[i].Pos,
@@ -1428,10 +1423,6 @@ bool ModelDisp( u_int16_t group, /*LPDIRECT3DDEVICE lpDev,*/ MODELNAME * NamePnt
 						}
 						else
 						{
-							x1.x = 0.0F;
-							x1.y = 0.0F;
-							x1.z = 0.0F;
-							x2 = x1;
 
 #ifndef FINAL_RELEASE
 							CreateMXBoundingBox( &ModelHeaders[ ModelNum ],	&Models[i].Mat, &Models[i].Pos,
@@ -3330,6 +3321,7 @@ bool UpdateMxaModel( MXALOADHEADER * MXAloadheader )
 ===================================================================*/
 bool AmbientLightMxaModel( MXALOADHEADER * DstMloadheader, int R, int G, int B, int A , float rp , float gp , float bp)
 {
+	(void) A;
 	LPLVERTEX			DstlpD3DLVERTEX = NULL;
 	LPLVERTEX			SrclpD3DLVERTEX = NULL;
 	u_int16_t					Group;
@@ -3473,6 +3465,7 @@ __asm
 ===================================================================*/
 bool AmbientLightMxModel( MXLOADHEADER * DstMloadheader, int R, int G, int B, int A , float rp , float gp , float bp)
 {
+	(void) A;
 //	D3DEXECUTEBUFFERDESC	DstDebDesc;
 	LPLVERTEX			DstlpD3DLVERTEX = NULL;
 	LPLVERTEX			SrclpD3DLVERTEX = NULL;
@@ -4421,6 +4414,7 @@ void ShockWave( VECTOR * Pos, float Radius, u_int16_t OwnerType, u_int16_t Owner
 ===================================================================*/
 void GravityWave( VECTOR * Pos, float Radius, u_int16_t Owner, float Center_Grav, u_int16_t Group )
 {
+	(void) Owner;
 	int16_t	Gravity;
 	u_int16_t	EndGroup;
 	VECTOR	DistVector;
@@ -4718,7 +4712,6 @@ void MissileShockWave( VECTOR * Pos, float Radius, u_int16_t Owner, float Center
 	VECTOR		Recoil;
 	u_int16_t		i, Next;
 	char		methodstr[256];
-	char		tempstr[256];
 	ENEMY	*	Enemy;
 	ENEMY	*	NextEnemy;
 
@@ -4940,7 +4933,6 @@ void MissileShockWave( VECTOR * Pos, float Radius, u_int16_t Owner, float Center
 void HitMe( u_int16_t OwnerType, u_int16_t OwnerID, float Damage, u_int8_t WeaponType, u_int8_t Weapon )
 {
 	char	methodstr[256];
-	char	tempstr[256];
 	char	teamstr[256];
 
 	if( !(Ships[ WhoIAm ].Invul && GameStatus[ WhoIAm ] == STATUS_SinglePlayer) )
@@ -5908,7 +5900,7 @@ void RefreshModel( u_int16_t model )
 	u_int16_t					Vert;
 	u_int16_t					ExecBuf;
 	MXALOADHEADER			*DstMloadheader;
-	float distance, refresh_value;
+	float	distance;
 	VECTOR point;
 	MATRIX Mat_R;
 
@@ -5935,7 +5927,6 @@ void RefreshModel( u_int16_t model )
 				{
 					//refresh_value = 1.0F;
 
-					refresh_value = 1.0F - ( distance / SCAN_WINDOW_WIDTH );
 										
 				}
 			}
@@ -6558,6 +6549,7 @@ bool EngineEnabled( u_int16_t OwnerType, u_int16_t Owner )
 ===================================================================*/
 bool	ENVMxa( MXALOADHEADER * Mxloadheader , MATRIX * Mat ,VECTOR * Pos)
 {
+	(void) Pos;
 	VECTOR Temp;
 //	D3DEXECUTEBUFFERDESC	debDesc;
 	u_int16_t group;

@@ -11,11 +11,12 @@
 void destroy_image( texture_image_t * image )
 {
 	free(image->data);
-	memset(image,0,sizeof(image));
+	memset(image,0,sizeof(*image));
 }
 
 int load_image( texture_image_t * image, int mipmap )
 {
+	(void) mipmap;
   png_byte magic[8];
   png_structp png_ptr;
   png_infop info_ptr;

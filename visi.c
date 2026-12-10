@@ -190,8 +190,6 @@ static void InitDebugRays( void )
 void InitVisiStats( MLOADHEADER *m )
 {
 	int j;
-	LVLGROUP *g;
-	VECTOR min, max;
 
 	for ( j = 0; j < m->num_groups; j++ )
 	{
@@ -199,13 +197,6 @@ void InitVisiStats( MLOADHEADER *m )
 		VisiStats[ j ].tmax = 0;
 		VisiStats[ j ].tmin = -1;
 		VisiStats[ j ].visits = 0;
-		g = &m->Group[ j ];
-		min.x = g->center.x - g->half_size.x;
-		min.y = g->center.y - g->half_size.y;
-		min.z = g->center.z - g->half_size.z;
-		max.x = g->center.x + g->half_size.x;
-		max.y = g->center.y + g->half_size.y;
-		max.z = g->center.z + g->half_size.z;
 //		CreateBoundingBox( &min, &max, j );
 	}
 #ifndef FINAL_RELEASE
@@ -235,7 +226,7 @@ bool OutputVisiStats( MLOADHEADER *m, char *lname )
 	fprintf( f, "Group     TMAX      TAVG      TMIN      Visits    Name\n" );
 	for ( j = 0; j < m->num_groups; j++ )
 	{
-		fprintf( f, "%s%3d %9d %9lu %9lu %9d      %s\n",
+		fprintf( f, "%s%3d %9d %9u %9u %9d      %s\n",
 			( VisiStats[ j ].tmax > 1000 ) ? "*" : " ",
 			j,
 			(int)VisiStats[ j ].tmax,
@@ -1109,6 +1100,8 @@ void FindVisible( CAMERA *cam, MLOADHEADER *Mloadheader )
 			break;
 		case ST_RIGHT:
 			lr += 0.5f * render_info.stereo_focal_dist / render_info.stereo_eye_sep;
+		default:
+			break;
 		}
 
 		g->projection._31 = lr / vp->Width;
@@ -1189,7 +1182,7 @@ DisplayBackground( MLOADHEADER	* Mloadheader, CAMERA *cam )
 	RENDERMATRIX	Tempproj;
 	RENDERMATRIX	Tempview;
 	VISGROUP *g;
-	int	i, group;
+	int	i;
 	u_int32_t t;
 	render_viewport_t OldViewPort;
 
@@ -1220,7 +1213,6 @@ DisplayBackground( MLOADHEADER	* Mloadheader, CAMERA *cam )
 		 	ClipGroup( &CurrentCamera, (u_int16_t) g->group );
 		  CurrentGroupVisible = GroupsVisible[i];
 			GroupInVisibleList = i;
-			group = GroupsVisible[i];
 
 			if ( XLight1Group(  Mloadheader, GroupsVisible[i] ) != true  )
 				return false;

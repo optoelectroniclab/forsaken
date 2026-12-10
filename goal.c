@@ -75,7 +75,7 @@ int LastEnable[ MAX_PLAYERS ];
 extern int16_t   LevelNum;
 bool GoalLoad( void )
 {
-	int8_t		Filename[ 256 ];
+	char		Filename[ 256 ];
 	char	*	NewExt = ".GOL";
 	long			File_Size;
 	long			Read_Size;
@@ -458,15 +458,15 @@ void ProcessGoals( void )
 				{
 					// new team has appeared -> pick a goal for them
 					Teamgoal[ j ] = PickTeamGoal( j );
-					SetTeamGoals( Teamgoal );
+					SetTeamGoals( (u_int16_t *) Teamgoal );
 				}
 			}
 		}
 		if ( NewTeams )
 		{
-			SetTeamGoals( Teamgoal );
+			SetTeamGoals( (u_int16_t *) Teamgoal );
 			if ( !PlayDemo )
-				TeamGoalsSend( Teamgoal );
+				TeamGoalsSend( (u_int16_t *) Teamgoal );
 		}
 	}
 	for ( j = 0; j < NumGoals; j++ )
@@ -500,7 +500,7 @@ void ProcessGoals( void )
 			}
 			if ( NewPlayers )
 			{
-				TeamGoalsSend( Teamgoal );
+				TeamGoalsSend( (u_int16_t *) Teamgoal );
 			}
 		}
 	}

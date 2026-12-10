@@ -1011,7 +1011,9 @@ bool PreLoadBGOFiles( void )
 	char			TempFilename[ 256 ];
 	u_int16_t			BaseModel;
 	u_int16_t			TempBaseModel = (u_int16_t) -1;
+#if	DUPLICATE_BGOBJECTS == 0
 	BGO_FILE	*	TempPtr;
+#endif
 	FILE		*	fp;
 	char		*	NewExt = ".BGO";
 	int16_t			NumBGObjects;
@@ -1065,7 +1067,7 @@ bool PreLoadBGOFiles( void )
 				}
 				while( TempFilename[ ( i - 1 ) ] != 0 );
 
-				sprintf( &FilePtr->Filename[ 0 ], "data\\levels\\%s\\bgobjects\\%s", &ShortLevelNames[ LevelNum ][ 0 ], &TempFilename[ 0 ] );
+				snprintf( FilePtr->Filename, sizeof( FilePtr->Filename ), "data\\levels\\%s\\bgobjects\\%s", &ShortLevelNames[ LevelNum ][ 0 ], &TempFilename[ 0 ] );
 
 				fread( &FilePtr->Type, sizeof( int16_t ), 1, fp );
 
@@ -1160,10 +1162,10 @@ bool PreLoadBGOFiles( void )
 
 			while( FilePtr->Filename[ 0 ] != 0 )
 			{
-				TempPtr = BGOFilesPtr;
 				TempBaseModel = (u_int16_t) -1;
 
 #if	DUPLICATE_BGOBJECTS == 0
+				TempPtr = BGOFilesPtr;
 				while( TempPtr != FilePtr )
 				{
 					if( !strcasecmp( &TempPtr->Filename[ 0 ], &FilePtr->Filename[ 0 ] ) )
@@ -1307,7 +1309,7 @@ bool LoadBGOFiles( void )
 				:	int16_t			DoorSfxType
 	Output		:	BGOBJECT	*	Object ( NULL = Error )
 ===================================================================*/
-BGOBJECT * LoadBGObjectData( int8_t * Filename, int16_t Type, VECTOR * Pos, VECTOR * DirVector,
+BGOBJECT * LoadBGObjectData( char * Filename, int16_t Type, VECTOR * Pos, VECTOR * DirVector,
 							 VECTOR * UpVector, u_int16_t Group, int16_t OpenTrigMod, int16_t CloseTrigMod,
 							 int16_t ShotTrigMod, int16_t BumpTrigMod, int16_t EndTrigMod, int16_t OpenedBy,
 							 int16_t DestroyAtEnd, int16_t GenType, float Delay, int16_t Locked, int32_t PickupNeeded,

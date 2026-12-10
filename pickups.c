@@ -40,6 +40,7 @@
 #include "goal.h"
 #include "local.h"
 #include "util.h"
+#include "eternity.h"
 
 #ifdef OPT_ON
 #pragma optimize( "gty", on )
@@ -1239,7 +1240,7 @@ bool CollectPickup( u_int16_t i )
 	int16_t	Temp;
 	float	TempFloat;
 
-	u_int8_t	Message[ 128 ];
+	char	Message[ 128 ];
 	int16_t	MessageSFX = -1;
 	int16_t	TriggeredSFX = -1;
 	bool	ShowTextAnyway = false;
@@ -2179,7 +2180,7 @@ void NewPrimaryWeapon( int16_t Weapon )
 	Procedure	:	Ship to Pickups collision
 	Input		:	Nothing
 	Output		:	All registers reserved
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 void CheckPickup( void )
 {
 	float		Length;
@@ -3374,7 +3375,6 @@ bool LoadPickupsPositions( void )
   int16_t   Count;
   VECTOR  Dir = { 0.0F, 0.0F, 0.0F };
   u_int16_t  i = 0;
-  int32_t   FileSize;
   u_int32_t  MagicNumber;
   u_int32_t  VersionNumber;
 
@@ -3407,7 +3407,7 @@ bool LoadPickupsPositions( void )
   Ships[WhoIAm].PickupIdCount = (u_int16_t) 0;
 
   /* get the size of the file */
-  FileSize = Get_File_Size( &NewFilename[ 0 ] );
+  Get_File_Size( &NewFilename[ 0 ] );
 
   /* open the file for reading */
   fp = file_open( &NewFilename[ 0 ], "rb" );
@@ -3503,10 +3503,10 @@ bool LoadPickupsPositions( void )
     /* done reading file */
     fclose( fp );
 
-    /* if not single player */
+    /* if not single player ( Eternity uses multiplayer pickup rules ) */
     if( !( ( ChangeLevel_MyGameStatus == STATUS_PostStartingSinglePlayer ) ||
          ( ChangeLevel_MyGameStatus == STATUS_SinglePlayer ) ||
-         ( ChangeLevel_MyGameStatus == STATUS_TitleLoadGamePostStartingSinglePlayer) ) )
+         ( ChangeLevel_MyGameStatus == STATUS_TitleLoadGamePostStartingSinglePlayer) ) || EternityMode )
       /* if randomize pickups is set and we have more than one regen point */
       if( RandomPickups && ( NumRegenPoints > 1 ) )
         /* shuffle around regen points */
@@ -3613,7 +3613,7 @@ bool LoadPickupsPositions( void )
 	  ( ChangeLevel_MyGameStatus == STATUS_PostStartingSinglePlayer ) ||
       ( ChangeLevel_MyGameStatus == STATUS_SinglePlayer )			  ||
       ( ChangeLevel_MyGameStatus == STATUS_TitleLoadGamePostStartingSinglePlayer)
-     )
+     ) || EternityMode
   )
   {
     for( Count = 1; Count < MAXPRIMARYWEAPONS; Count++ )
@@ -3760,10 +3760,10 @@ void RegeneratePickups( void )
 	}
 
 
-	// if single player mode
+	// if single player mode ( Eternity regenerates like multiplayer )
 	// or regen delay is at 0
 	if(
-		(MyGameStatus == STATUS_SinglePlayer) ||
+		( (MyGameStatus == STATUS_SinglePlayer) && !EternityMode ) ||
 		(RegenDelay != 0.0F)
 	)
 	{
@@ -4738,7 +4738,7 @@ void InitValidPickups()
 ===================================================================*/
 bool FilterPickup( u_int16_t PickupType )
 {
-	if ( PickupType < 0 || PickupType > MAXPICKUPTYPES )
+	if ( PickupType >= MAXPICKUPTYPES ) // unsigned; was "> MAXPICKUPTYPES" (off by one)
 		return false;
 
 	// if in these modes
@@ -5891,7 +5891,7 @@ bool ActuallyCollectPickup( u_int16_t i )
 	float	Sfx_Volume = 1.0F;
 	int16_t	Temp;
 	float	TempFloat;
-	u_int8_t	Message[ 128 ];
+	char	Message[ 128 ];
 	int16_t	MessageSFX = -1;
 	int16_t	TriggeredSFX = -1;
 	bool	ShowTextAnyway = false;
@@ -6490,7 +6490,7 @@ bool PretendCollectPickup( u_int16_t i )
 {
 	int16_t	PickupEnable = true;
 	float	Sfx_Volume = 1.0F;
-	u_int8_t	Message[ 128 ];
+	char	Message[ 128 ];
 	int16_t	MessageSFX = -1;
 	int16_t	TriggeredSFX = -1;
 	bool	ShowTextAnyway = false;
@@ -6960,7 +6960,7 @@ bool PretendCollectPickup( u_int16_t i )
 	Procedure	:	Ships to Pickups collision
 	Input		:	Nothing
 	Output		:	All registers reserved
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 void CheckPickupAllPlayers( void )
 {
 	float		Length;
@@ -7134,7 +7134,7 @@ void CheckPickupAllPlayers( void )
 	Procedure	:	Correct for Extra or Missing Pickups
 	Input		:	Nothing
 	Output		:	Nothing
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 int16_t SecondaryFromPickupTab[ MAXSECONDARYWEAPONS * 2 ] = {
 
 	PICKUP_Mugs,				3,
@@ -7391,7 +7391,7 @@ void CorrectForExtraOrMissingPickups( void )
 
 /*===================================================================ÄÄÄÄ
 	Correct for fucked up secondary weapons
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 	for( Weapon = 1; Weapon < MAXSECONDARYWEAPONS; Weapon++ )
 	{
 		Pickup = SecondaryFromPickupTab[ ( Weapon * 2 ) ];
@@ -7425,7 +7425,7 @@ void CorrectForExtraOrMissingPickups( void )
 
 /*===================================================================ÄÄÄÄ
 	Correct for fucked up orbitals
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 	NumWeapons = ( OrbsInLevel + OrbsInPlayers + OrbsToGenerate );
 
 	if( NumWeapons > MaxPickupType[ PICKUP_Orb ] )
@@ -7453,7 +7453,7 @@ void CorrectForExtraOrMissingPickups( void )
 
 /*===================================================================ÄÄÄÄ
 	Correct for fucked up stealths
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 	NumWeapons = ( StealthsInLevel + StealthsInPlayers + StealthsToGenerate );
 
 	if( NumWeapons > MaxPickupType[ PICKUP_Mantle] )
@@ -7480,7 +7480,7 @@ void CorrectForExtraOrMissingPickups( void )
 
 /*===================================================================ÄÄÄÄ
 	Correct for fucked up Invulnerabilities
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 	NumWeapons = ( InvulsInLevel + InvulsInPlayers + InvulsToGenerate );
 
 	if( NumWeapons > MaxPickupType[ PICKUP_Inv ] )
@@ -7507,7 +7507,7 @@ void CorrectForExtraOrMissingPickups( void )
 
 /*===================================================================ÄÄÄÄ
 	Correct for fucked up supernashrams
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 	NumWeapons = ( SuperNashramsInLevel + SuperNashramsInPlayers + SuperNashramsToGenerate );
 
 	if( NumWeapons > MaxPickupType[ PICKUP_GoldenPowerPod ] )

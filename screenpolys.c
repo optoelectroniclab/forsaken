@@ -2140,7 +2140,7 @@ bool ScrPolyDispSolid( RENDEROBJECT *renderObject, int16_t * TPage, u_int16_t * 
 	LPTRIANGLE	ScrPolyFacePnt;
     LPTLVERTEX	lpBufStart;
 	float			u1,v1,u2,v2;
-	float			x1,y1,x2,y2,x3,y3,x4,y4;
+	float	x1, y1, x3, y3;
 	bool			Textured;
 	WORD			*lpIndices = NULL;
 	int				start_index = 0;
@@ -2270,12 +2270,8 @@ bool ScrPolyDispSolid( RENDEROBJECT *renderObject, int16_t * TPage, u_int16_t * 
    	   							v2 = Box_Ptr->v2;
       							x1 = ScrPolys[ i ].x1;
       							y1 = ScrPolys[ i ].y1;
-      							x2 = ScrPolys[ i ].x2;
-      							y2 = ScrPolys[ i ].y2;
       							x3 = ScrPolys[ i ].x3;
       							y3 = ScrPolys[ i ].y3;
-      							x4 = ScrPolys[ i ].x4;
-      							y4 = ScrPolys[ i ].y4;
       						}
 	      					else
 		  					{
@@ -2458,12 +2454,8 @@ bool ScrPolyDispSolid( RENDEROBJECT *renderObject, int16_t * TPage, u_int16_t * 
 							v2 = 1.0F;
 							x1 = ScrPolys[ i ].x1;
 							y1 = ScrPolys[ i ].y1;
-							x2 = ScrPolys[ i ].x2;
-							y2 = ScrPolys[ i ].y2;
 							x3 = ScrPolys[ i ].x3;
 							y3 = ScrPolys[ i ].y3;
-							x4 = ScrPolys[ i ].x4;
-							y4 = ScrPolys[ i ].y4;
 							
 #if ACTUAL_TRANS			
 									Colour = RGBA_MAKE2( ScrPolys[ i ].R, ScrPolys[ i ].G, ScrPolys[ i ].B, ScrPolys[ i ].Trans );
@@ -2619,7 +2611,7 @@ bool ScrPolyDispNonSolid( RENDEROBJECT *renderObject, int16_t * TPage, u_int16_t
 	LPTRIANGLE	ScrPolyFacePnt;
     LPTLVERTEX	lpBufStart;//, lpInsStart, lpPointer;
 	float			u1,v1,u2,v2;
-	float			x1,y1,x2,y2,x3,y3,x4,y4;
+	float	x1, y1, x3, y3;
 	bool			Textured;
 	WORD			*lpIndices = NULL;
 	int				start_index = 0;
@@ -2767,12 +2759,8 @@ bool ScrPolyDispNonSolid( RENDEROBJECT *renderObject, int16_t * TPage, u_int16_t
    	   							v2 = Box_Ptr->v2;
       							x1 = ScrPolys[ i ].x1;
       							y1 = ScrPolys[ i ].y1;
-      							x2 = ScrPolys[ i ].x2;
-      							y2 = ScrPolys[ i ].y2;
       							x3 = ScrPolys[ i ].x3;
       							y3 = ScrPolys[ i ].y3;
-      							x4 = ScrPolys[ i ].x4;
-      							y4 = ScrPolys[ i ].y4;
       						}
 	      					else
 		  					{
@@ -2954,12 +2942,8 @@ bool ScrPolyDispNonSolid( RENDEROBJECT *renderObject, int16_t * TPage, u_int16_t
 							v2 = 1.0F;
 							x1 = ScrPolys[ i ].x1;
 							y1 = ScrPolys[ i ].y1;
-							x2 = ScrPolys[ i ].x2;
-							y2 = ScrPolys[ i ].y2;
 							x3 = ScrPolys[ i ].x3;
 							y3 = ScrPolys[ i ].y3;
-							x4 = ScrPolys[ i ].x4;
-							y4 = ScrPolys[ i ].y4;
 							
 			
 #if ACTUAL_TRANS			
@@ -3225,7 +3209,6 @@ void ShowFlagOnShip( u_int16_t Ship )
 	VECTOR			Pos1, Pos2;
 	VECTOR			ScrPos1, ScrPos2;
 	VECTOR			DirVector;
-	float			Dist;
 	float			Xsize, Ysize;
 	BIT_INFO	*	Bit_Ptr;
 	BOX_INFO	*	Box_Ptr;
@@ -3265,7 +3248,7 @@ void ShowFlagOnShip( u_int16_t Ship )
 	DirVector.x = ( Ships[ Ship ].Object.Pos.x - CurrentCamera.Pos.x );
 	DirVector.y = ( Ships[ Ship ].Object.Pos.y - CurrentCamera.Pos.y );
 	DirVector.z = ( Ships[ Ship ].Object.Pos.z - CurrentCamera.Pos.z );
-	Dist = VectorLength( &DirVector );
+	VectorLength( &DirVector );
 
 	ApplyMatrix( &CurrentCamera.Mat, &SlideUp, &Trans1 );
 
@@ -3311,7 +3294,6 @@ void ShowBountyOnShip( u_int16_t Ship )
 	VECTOR			Pos1, Pos2;
 	VECTOR			ScrPos1, ScrPos2;
 	VECTOR			DirVector;
-	float			Dist;
 	float			Xsize, Ysize;
 	BIT_INFO	*	Bit_Ptr;
 	BOX_INFO	*	Box_Ptr;
@@ -3351,7 +3333,7 @@ void ShowBountyOnShip( u_int16_t Ship )
 	DirVector.x = ( Ships[ Ship ].Object.Pos.x - CurrentCamera.Pos.x );
 	DirVector.y = ( Ships[ Ship ].Object.Pos.y - CurrentCamera.Pos.y );
 	DirVector.z = ( Ships[ Ship ].Object.Pos.z - CurrentCamera.Pos.z );
-	Dist = VectorLength( &DirVector );
+	VectorLength( &DirVector );
 
 	ApplyMatrix( &CurrentCamera.Mat, &SlideUp, &Trans1 );
 
@@ -3421,7 +3403,6 @@ void ShowCTFFlagsOnShip( u_int16_t Ship )
 	VECTOR			Pos1, Pos2;
 	VECTOR			ScrPos1, ScrPos2;
 	VECTOR			DirVector;
-	float			Dist;
 	float			Xsize, Ysize;
 	BIT_INFO	*	Bit_Ptr;
 	BOX_INFO	*	Box_Ptr;
@@ -3472,7 +3453,7 @@ void ShowCTFFlagsOnShip( u_int16_t Ship )
 		DirVector.x = ( Ships[ Ship ].Object.Pos.x - CurrentCamera.Pos.x );
 		DirVector.y = ( Ships[ Ship ].Object.Pos.y - CurrentCamera.Pos.y );
 		DirVector.z = ( Ships[ Ship ].Object.Pos.z - CurrentCamera.Pos.z );
-		Dist = VectorLength( &DirVector );
+		VectorLength( &DirVector );
 
 		ApplyMatrix( &CurrentCamera.Mat, &SlideUp, &Trans1 );
 		ApplyMatrix( &CurrentCamera.Mat, &SlideRight, &Trans2 );

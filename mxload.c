@@ -116,12 +116,10 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 	TRIANGLE		FacePnt; // was a pointer
 	LPTRIANGLE	TempFacePnt; ZERO_STACK_MEM(TempFacePnt);
 	u_int16_t			exec_type = 0;			// the type of execute buffer
-	u_int16_t			texture_type = 0;		// the type of texture...0 normal  1 env
 	u_int16_t			num_vertices = 0;		// overall number of verts
 	u_int16_t			num_texture_groups = 0; // number of triangle groups
 	u_int16_t			num_triangles = 0;		// number of triangles in group
 	u_int16_t			group_vertex_start = 0; // where in the vert list to start processing
-	u_int16_t			group_vertex_num = 0;	// and how many to do...
 	LPOLDLVERTEX lpLVERTEX2 = NULL;
 	LPLVERTEX	lpLVERTEX = NULL;
 	LPLVERTEX	lpBufStart = NULL;
@@ -132,13 +130,11 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 	u_int16_t			tpage = 0;
 	int				execbuf;
 	int				group;
-	u_int16_t			ExecSize;
 	u_int16_t			animation,frames,vertices;
 	POLYANIM	*	PolyAnim;
 	TANIMUV		*	TanimUV;
 	int			*	intPnt;
 	u_int16_t			num_animations;
-	u_int16_t			maxloops;
 	u_int16_t			animsize;
 	int				r,g,b,a;
 	COLOR		color;
@@ -152,7 +148,7 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 #if	MX_VERSION_NUMBER == 2
 	int16_t			c;
 	int8_t		*	Int8Pnt;
-	int8_t			SFXFilename[ 128 ];
+	char			SFXFilename[ 128 ];
 #endif
 
 	int numTriangles = 0;
@@ -222,8 +218,7 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 			num_texture_groups = 0;
 			Uint16Pnt = (u_int16_t *) Buffer;
 
-			ExecSize = 	*Uint16Pnt++;
-			ExecSize += 1024;
+			Uint16Pnt++;
 
 			/*	get the type of execution buffer	*/
 			exec_type = *Uint16Pnt++;
@@ -389,9 +384,9 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 			for ( i=0 ; i<num_texture_groups; i++)
 			{
 				Uint16Pnt = (u_int16_t *) Buffer;
-				texture_type = *Uint16Pnt++;
+				Uint16Pnt++;
 				group_vertex_start = *Uint16Pnt++;
-				group_vertex_num = *Uint16Pnt++;
+				Uint16Pnt++;	// group_vertex_num (unused)
 				tpage = *Uint16Pnt++;
 				num_triangles = *Uint16Pnt++;
 				DebugPrintf("trinagles %d\n", num_triangles);
@@ -554,7 +549,7 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 		for( i = 0 ; i < num_animations ; i++ )
 		{
 			frames = *Uint16Pnt++;
-			maxloops = *Uint16Pnt++;
+			Uint16Pnt++;
 			animsize = *Uint16Pnt++;
 			Mxloadheader->AnimData.AnimSeq[i] = (u_int16_t *) malloc( animsize * sizeof( u_int16_t ) );
 			Uint16Pnt2 = Mxloadheader->AnimData.AnimSeq[i];
@@ -1112,7 +1107,7 @@ bool PreMxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool 
 	u_int32_t		*	Uint32Pnt;
 	u_int32_t			MagicNumber;
 	u_int32_t			VersionNumber;
-	int8_t			TempFilename[ 256 ];
+	char			TempFilename[ 256 ];
 
 	// Mxloadheader is not valid until everything has been done..
 	Mxloadheader->state = false;
@@ -1213,6 +1208,7 @@ bool PreMxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool 
 ===================================================================*/
 bool ReallyExecuteMxloadHeader( MXLOADHEADER * Mxloadheader, u_int16_t Model )
 {
+	(void) Model;
 	int			i;
 	int			group;
 

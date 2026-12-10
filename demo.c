@@ -85,6 +85,7 @@ char *DemoName( char *demofilename )
 
 void StartDemoCleaning( MENUITEM * Item )
 {
+	(void) Item;
 #ifdef DEMO_SUPPORT
 	char buf[256];
 	int i;
@@ -208,6 +209,7 @@ void StartDemoCleaning( MENUITEM * Item )
 
 void StartDemoPlayback( MENUITEM * Item )
 {
+	(void) Item;
 #ifdef DEMO_SUPPORT
 	char buf[256];
 	int i;

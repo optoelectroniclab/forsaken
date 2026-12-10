@@ -3,6 +3,7 @@
 #include "util.h"
 #include "render.h"
 #include <SDL.h>
+#include "testkeys.h"
 
 JOYSTICKINFO JoystickInfo[MAX_JOYSTICKS];
 
@@ -98,6 +99,7 @@ void app_resize( SDL_WindowEvent * window )
 void app_resize( SDL_ResizeEvent * resize )
 #endif
 {
+	(void) resize;
 	DebugPrintf("Window size changed.\n");
 
 	// TODO - need to save resize.w/h somewhere
@@ -404,6 +406,7 @@ void app_joy_axis( SDL_JoyAxisEvent * axis )
 
 void app_joy_ball( SDL_JoyBallEvent * ball )
 {
+	(void) ball;
 }
 
 void app_joy_button( SDL_JoyButtonEvent * button )
@@ -738,6 +741,10 @@ bool handle_events( void )
 	SDL_Event _event;
 
 	reset_events();
+
+#ifdef DEBUG_ON
+	testkeys_process();	// scripted keys for unattended tests ( -TestKeys )
+#endif
 
 	//DebugPrintf("processing events\n");
 

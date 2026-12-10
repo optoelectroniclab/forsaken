@@ -1173,7 +1173,6 @@ bool SolidPolyDispGroupClipped( u_int16_t Group, /*LPDIRECT3DEXECUTEBUFFER ExecB
 	LPTRIANGLE	PolyFacePnt;
     LPLVERTEX	lpBufStart;
 	WORD			*lpIndices = NULL;
-	int				start_index = 0;
 
 /*===================================================================
 		Find out how may verts involved in Exec Buffer
@@ -1259,7 +1258,6 @@ bool SolidPolyDispGroupClipped( u_int16_t Group, /*LPDIRECT3DEXECUTEBUFFER ExecB
 					{
 						if( Polys[i].Frm_Info && (*Polys[i].Frm_Info ) )
 						{
-							int ntris = 0;
 
 		   					Bit_Ptr = ( (*Polys[ i ].Frm_Info)->Bit_Info + (int16_t) Polys[ i ].Frame );
 		   					Off_Ptr = ( (*Polys[ i ].Frm_Info)->Off_Info + Bit_Ptr->startbit );
@@ -1331,14 +1329,12 @@ bool SolidPolyDispGroupClipped( u_int16_t Group, /*LPDIRECT3DEXECUTEBUFFER ExecB
 				   			PolyFacePnt->v3 = 2;
 //				   			PolyFacePnt->wFlags = ( D3DTRIFLAG_EDGEENABLE1 | D3DTRIFLAG_EDGEENABLE2 );
 				   			PolyFacePnt++;
-							ntris++;
 
 				   			PolyFacePnt->v1 = 0;
 				   			PolyFacePnt->v2 = 2;
 				   			PolyFacePnt->v3 = 3;
 //				   			PolyFacePnt->wFlags = ( D3DTRIFLAG_EDGEENABLE2 | D3DTRIFLAG_EDGEENABLE3 );
 				   			PolyFacePnt++;
-							ntris++;
 				
 							renderObject->textureGroups[renderObject->numTextureGroups].numTriangles = 0;
 							renderObject->textureGroups[renderObject->numTextureGroups].numVerts = NumVerts;
@@ -1348,7 +1344,6 @@ bool SolidPolyDispGroupClipped( u_int16_t Group, /*LPDIRECT3DEXECUTEBUFFER ExecB
 							renderObject->textureGroups[renderObject->numTextureGroups].colourkey = Tloadheader.ColourKey[Count];
 							INCREASE_TEXTURE_GROUPS(renderObject);
 
-							start_index += ntris*3; // each triangle has three indexes...
 							StartVert += 4;
 							Off_Ptr++;
 						}

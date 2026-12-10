@@ -20,8 +20,8 @@
 
 extern PRIMARYWEAPONATTRIB PrimaryWeaponAttribs[];
 extern SECONDARYWEAPONATTRIB SecondaryWeaponAttribs[];
-extern int8_t * DebugPrimStrings[];
-extern int8_t * DebugSecStrings[];
+extern char * DebugPrimStrings[];
+extern char * DebugSecStrings[];
 
 #define FIELD(field, table, index, type) do { \
 	lua_push ## type(L, table[index].field);  \

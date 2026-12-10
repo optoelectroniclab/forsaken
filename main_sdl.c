@@ -242,6 +242,7 @@ static u_int32_t create_window_flags( void )
 
 static bool create_video_surface( u_int32_t window_flags, u_int32_t renderer_flags )
 {
+	(void) renderer_flags;
 #ifndef RENDER_DISABLED
   #if SDL_VERSION_ATLEAST(2,0,0)
 	render_info.window = SDL_CreateWindow(
@@ -348,6 +349,7 @@ bool sdl_init_video( void )
 
 void sdl_render_present( render_info_t * info )
 {
+	(void) info;
 #if SDL_VERSION_ATLEAST(2,0,0)
 	SDL_RenderPresent(info->renderer);
 #else

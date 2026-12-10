@@ -38,13 +38,13 @@ extern render_info_t render_info;
 #define	DO_SCALE		true
 #define	DONT_SCALE		false
 
-int8_t	*	OffsetPath = "data\\offsets\\";
-int8_t  * FontBigFile = "fontbig.off";
-int8_t	*	Font512File = "font512.off";
-int8_t	*	VduFont512	= "f512x384.off";
-int8_t		FontFile[ 16 ];
-int8_t    FontFileBig [ 16 ];
-int8_t		TitleFontFile[ 16 ];
+char	*	OffsetPath = "data\\offsets\\";
+char  * FontBigFile = "fontbig.off";
+char	*	Font512File = "font512.off";
+char	*	VduFont512	= "f512x384.off";
+char		FontFile[ 16 ];
+char    FontFileBig [ 16 ];
+char		TitleFontFile[ 16 ];
 
 float VduScaleX, VduScaleY;
 
@@ -192,25 +192,24 @@ typedef struct
 				:	bool			LoadTPages
 	Output		:	FRAME_INFO	*	Structure for offset file
 ===================================================================*/
-FRAME_INFO * Load_Off_File( int8_t * Filename, bool Scale, int LoadTPages, int16_t *last_tpage, int16_t xsize, int16_t ysize, bool placeholder )
+FRAME_INFO * Load_Off_File( char * Filename, bool Scale, int LoadTPages, int16_t *last_tpage, int16_t xsize, int16_t ysize, bool placeholder )
 {
 	int16_t			Name_Index[ MAX_NAMES ];
-	int8_t		*	Off_Buffer;
+	char		*	Off_Buffer;
 	u_int32_t			File_Size;
 	u_int32_t			Read_Size;
-	int8_t		*	Char_Ptr;
+	char		*	Char_Ptr;
 	int16_t		*	Short_Ptr;
 	BOX_INFO	*	Box_Info;
 	int16_t			Num_Boxes;
 	BIT_INFO	*	Bit_Info;
 	int16_t			Num_Frames;
 	OFF_INFO	*	Off_Info;
-	int16_t			Num_Offs;
 	FRAME_INFO	*	Frm_Info = NULL;
 	int16_t			Num_TPages;
 	int16_t			Count;
 	char			tpagename[32];
-	int8_t			TempFilename[ 256 ];
+	char			TempFilename[ 256 ];
 	OFF_BUFFER		*Placeholder_Off_Buffer;
 	
 	Frm_Info = malloc( sizeof( FRAME_INFO ) );							// Allocate memory for return structure
@@ -256,7 +255,7 @@ FRAME_INFO * Load_Off_File( int8_t * Filename, bool Scale, int LoadTPages, int16
 		Bit_Info->numbits = 1;
 
 		Frm_Info->Num_Frames = 1;
-		Frm_Info->File_Addr = ( int8_t *)Placeholder_Off_Buffer;
+		Frm_Info->File_Addr = ( char *)Placeholder_Off_Buffer;
 		Frm_Info->Box_Info = Box_Info;
 		Frm_Info->Off_Info = Off_Info;
 		Frm_Info->Bit_Info = Bit_Info;
@@ -292,7 +291,7 @@ FRAME_INFO * Load_Off_File( int8_t * Filename, bool Scale, int LoadTPages, int16
 																			
 		Num_TPages = *Short_Ptr++;											// Number of possible new texture pages
 
-		Char_Ptr = (int8_t *) Short_Ptr;
+		Char_Ptr = (char *) Short_Ptr;
 
 		for( Count = 0; Count < Num_TPages; Count++ )
 		{
@@ -328,7 +327,7 @@ FRAME_INFO * Load_Off_File( int8_t * Filename, bool Scale, int LoadTPages, int16
 		Bit_Info = (BIT_INFO *) Short_Ptr;
 
 		Short_Ptr = (int16_t *) ( Bit_Info + Num_Frames );
-		Num_Offs = *Short_Ptr++;											// Number of Offsets
+		Short_Ptr++;
 		Off_Info = (OFF_INFO *) Short_Ptr;
 
 		for( Count = 0; Count < Num_Boxes; Count++ )
@@ -355,7 +354,7 @@ FRAME_INFO * Load_Off_File( int8_t * Filename, bool Scale, int LoadTPages, int16
 ===================================================================*/
 bool Load_All_Off_Files( OFF_FILES * FileInfo )
 {
-	int8_t			TempFilename[ 256 ];
+	char			TempFilename[ 256 ];
 	int16_t			last_tpage;
 
 	if( !FileInfo ) return( false );
@@ -497,7 +496,7 @@ FRAME_INFO ** Get_Frm_Info_Address( int16_t Index )
 // in case they don't have the new font file we just default to use old one
 void EnableRelevantFontOffFiles( void )
 {
-	int8_t path[256];
+	char path[256];
 	sprintf(path,"%s%s",OffsetPath,FontBigFile);
 	if( Get_File_Size( path ) == 0 )
 	{
@@ -552,7 +551,7 @@ void EnableRelevantOffFiles( OFF_FILES * FileInfo )
 				:	int8_t		*	File to enable
 	Output		:	Nothing
 ===================================================================*/
-void EnableOffFile( OFF_FILES * FileInfo, int8_t * Filename )
+void EnableOffFile( OFF_FILES * FileInfo, char * Filename )
 {
 	while( FileInfo->InfoPtrAddr != NULL )
 	{
@@ -572,7 +571,7 @@ void EnableOffFile( OFF_FILES * FileInfo, int8_t * Filename )
 				:	int8_t		*	File to disable
 	Output		:	Nothing
 ===================================================================*/
-void DisableOffFile( OFF_FILES * FileInfo, int8_t * Filename )
+void DisableOffFile( OFF_FILES * FileInfo, char * Filename )
 {
 	while( FileInfo->InfoPtrAddr != NULL )
 	{

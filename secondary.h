@@ -285,7 +285,7 @@ void	SetupSecBullGroups( void );
 void	AddSecBullToGroup( u_int16_t i, u_int16_t Group );
 void	RemoveSecBullFromGroup( u_int16_t i, u_int16_t Group );
 void	MoveSecBullToGroup( u_int16_t i, u_int16_t OldGroup, u_int16_t NewGroup );
-void	DispInGameText( VECTOR * Pos, int8_t * Text );
+void	DispInGameText( VECTOR * Pos, char * Text );
 void	CreateFireBall( VECTOR * Pos, VECTOR * Dir, u_int16_t Group );
 void	CreateTentacle( u_int16_t i );
 u_int16_t	GetSecondaryBulletID( u_int16_t OwnerType, u_int16_t Owner );

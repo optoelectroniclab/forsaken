@@ -37,6 +37,7 @@
 #include "local.h"
 #include "util.h"
 #include "timer.h"
+#include "eternity.h"
 
 //#undef MULTI_RAY_COLLISION
 //#define MULTI_RAY_SLIDE
@@ -693,7 +694,9 @@ static	LONGLONG	TempTime;
 static	LONGLONG	TempTime2;
 #endif
 
-static	float	Interp;	
+#ifdef DEMO_SUPPORT
+static	float	Interp;
+#endif
 extern  BYTE          MyGameStatus;
 
 bool ProcessShips()
@@ -721,7 +724,6 @@ bool ProcessShips()
 	VECTOR	ExtForce;
 	bool HasBeenExternal;
 	float	ShieldModifier;
-	u_int32_t	OldInWater;
 	bool	Object2Object;
 	NODE * NodePnt;
 	OBJECT * ShipObjPnt;
@@ -1235,7 +1237,6 @@ bool ProcessShips()
 					}
 
 					// this is where we go into and out of water
-					OldInWater = ShipObjPnt->Flags & SHIP_InWater;
 					ShipObjPnt->Flags &= ~SHIP_InWater;
 					if( InWater( ShipObjPnt->Group , &ShipObjPnt->Pos , &ShieldModifier) )
 					{
@@ -1445,7 +1446,7 @@ bool ProcessShips()
 // End of Special Stuff for other players Ship Movement..Carries on even if no new packet arrives..
 /*===================================================================ÄÄÄÄ
 			Set the Banking Matrix
-/*===================================================================ÄÄÄÄ*/
+===================================================================ÄÄÄÄ*/
 			MakeQuat( 0.0F , 0.0F , ShipObjPnt->Bank, &StepQuat );
 			QuatMultiply(  &ShipObjPnt->Quat , &StepQuat , &ShipObjPnt->FinalQuat );
 			QuatToMatrix( &ShipObjPnt->FinalQuat, &ShipObjPnt->FinalMat );
@@ -1779,6 +1780,7 @@ void InitShipsChangeLevel( MLOADHEADER * Mloadheader )
 ===================================================================*/
 bool	ENV( MXLOADHEADER * Mxloadheader , MATRIX * Mat ,VECTOR * Pos)
 {
+	(void) Pos;
 	VECTOR Temp;
 //	D3DEXECUTEBUFFERDESC	debDesc;
 	u_int16_t group;
@@ -1840,10 +1842,10 @@ bool	ENV( MXLOADHEADER * Mxloadheader , MATRIX * Mat ,VECTOR * Pos)
 			Work Out How Much Damage Ive Taken
 			Input : Nothing....Ships[WhoIAm].Damage must be set
 			Output: 0 no kill...1 last hit killed me...
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 int16_t DoDamage( bool OverrideInvul )
 {
-	u_int8_t	Message[ 128 ];
+	char	Message[ 128 ];
 	int16_t	MessageSFX = -1;
 	int16_t	TriggerSFX = -1;
 
@@ -1947,7 +1949,7 @@ int16_t DoDamage( bool OverrideInvul )
 	Procedure	:	InitShipRandomStartPos
 	Input		:	int16_t which Ship
 	Output		:	Nothing
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 void InitShipRandomPos( int16_t i )
 {
 	int16_t	e;
@@ -2059,11 +2061,10 @@ void InitShipRandomPos( int16_t i )
 	Input		:	int16_t which Ship
 					int16_t which pos
 	Output		:	Nothing
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 void InitShipStartPos( int16_t i, int16_t pos )
 {
 	u_int16_t startpos;
-	VECTOR	MineVec;
 	VECTOR	Start_Dir;
 	VECTOR	Start_Up;
 	VECTOR	Start_Right;
@@ -2079,7 +2080,11 @@ void InitShipStartPos( int16_t i, int16_t pos )
 	if( (MyGameStatus==STATUS_SinglePlayer) || (MyGameStatus==STATUS_StartingSinglePlayer) )
 	{
 		// Were in a Single Player Game so We start from the last start point we visited....
-		pos = last_start_position;
+		// ( Eternity: a start position away from the enemies )
+		if( EternityMode )
+			pos = EternityRespawnPos();
+		else
+			pos = last_start_position;
 	}
 
 
@@ -2108,9 +2113,6 @@ void InitShipStartPos( int16_t i, int16_t pos )
 	if( Mloadheader.state == true )
 	{
 		startpos = pos % num_start_positions;
-		MineVec.x = StartPositions[startpos].Pos.x;
-		MineVec.y = StartPositions[startpos].Pos.y;
-		MineVec.z = StartPositions[startpos].Pos.z;
 		
 		Ships[i].Object.Pos.x = StartPositions[startpos].Pos.x;
 		Ships[i].Object.Pos.y = StartPositions[startpos].Pos.y;			
@@ -2178,11 +2180,10 @@ void InitShipStartPos( int16_t i, int16_t pos )
 	Input		:	int16_t	which ship
 					char *	roomname
 	Output		:	true if room found, false otherwise
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 bool GotoRoom( int16_t i, char *roomname )
 {
 	u_int16_t startpos;
-	VECTOR	MineVec;
 	VECTOR	Start_Pos;
 	VECTOR	Start_Dir;
 	VECTOR	Start_Up;
@@ -2238,9 +2239,6 @@ bool GotoRoom( int16_t i, char *roomname )
 	}else{
 		return false;
 	}
-	MineVec.x = Start_Pos.x;
-	MineVec.y = Start_Pos.y;
-	MineVec.z = Start_Pos.z;
 	Ships[i].Object.Pos.x = Start_Pos.x;
 	Ships[i].Object.Pos.y = Start_Pos.y;			
 	Ships[i].Object.Pos.z = Start_Pos.z;
@@ -2272,9 +2270,10 @@ bool GotoRoom( int16_t i, char *roomname )
 	Procedure	:	Ship Mode 0	Normal Ship...
 	Input		:	int16_t which Ship
 	Output		:	Nothing
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 void ShipMode0( GLOBALSHIP * ShipPnt , BYTE i )
 {
+	(void) i;
 
 	// make sure the white out stuff is reset..
 	WhiteOut = 0.0F;
@@ -2335,7 +2334,7 @@ void ShipMode0( GLOBALSHIP * ShipPnt , BYTE i )
 	Procedure	:	Ship Mode 1	Death Mode...
 	Input		:	int16_t which Ship
 	Output		:	Nothing
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 #include "input.h"
 void ShipMode1( GLOBALSHIP * ShipPnt , BYTE i )
 {
@@ -2438,7 +2437,7 @@ void ShipMode1( GLOBALSHIP * ShipPnt , BYTE i )
 	Procedure	:	Ship Mode 2	Limbo Mode...
 	Input		:	int16_t which Ship
 	Output		:	Nothing
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 extern void clear_last_mouse_state(void);
 void ShipMode2( GLOBALSHIP * ShipPnt , BYTE i )
 {
@@ -2537,9 +2536,10 @@ void ShipMode2( GLOBALSHIP * ShipPnt , BYTE i )
 	Procedure	:	Ship Mode 4	Game over mode...
 	Input		:	int16_t which Ship
 	Output		:	Nothing
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 void ShipMode4( GLOBALSHIP * ShipPnt , BYTE i )
 {
+	(void) i;
 	input_grab(false);
 	Current_Camera_View = MAX_PLAYERS;	// set it back to Remote Camera..
 	Ships[MAX_PLAYERS].enable = 1;		// Turn On the remote camera...
@@ -2562,9 +2562,10 @@ void ShipMode4( GLOBALSHIP * ShipPnt , BYTE i )
 	Procedure	:	Watch Mode 5	enables watching other players...
 	Input		:	int16_t which Ship
 	Output		:	Nothing
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 void WatchMode5( GLOBALSHIP * ShipPnt , BYTE i )
 {
+	(void) i;
 	VECTOR	ScatterDir;
 
 	input_grab(false);
@@ -2598,7 +2599,7 @@ void WatchMode5( GLOBALSHIP * ShipPnt , BYTE i )
 	Procedure	:	What the Remote Camera Does...
 	Input		:	Nothing
 	Output		:	Nothing
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 void Process_Remote_Camera( void )
 {
  	( * RemoteCameraModeControl[ Ships[MAX_PLAYERS].Object.Mode ] )( &Ships[MAX_PLAYERS] , MAX_PLAYERS );		//go off and do his thing...
@@ -2608,7 +2609,7 @@ void Process_Remote_Camera( void )
 	Procedure	:	Remote Camera Mode 0	Normal Ship...
 	Input		:	int16_t which Ship
 	Output		:	Nothing
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 void RemoteCameraMode0( GLOBALSHIP * ShipPnt , BYTE i )
 {
 	VECTOR	Move_Dir;
@@ -2711,7 +2712,7 @@ void RemoteCameraMode0( GLOBALSHIP * ShipPnt , BYTE i )
 	Procedure	:	Remote Camera Mode 1	Death Mode...
 	Input		:	int16_t which Ship
 	Output		:	Nothing
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 void RemoteCameraMode1( GLOBALSHIP * ShipPnt , BYTE i )
 {
 	VECTOR	Bob;
@@ -2840,7 +2841,7 @@ bool	IsStartPosVacantVisibleGroup( int16_t i , u_int16_t startpos )
 	Procedure	:	Remote Camera Mode 3	Demo Playback...
 	Input		:	int16_t which Ship
 	Output		:	Nothing
-/*===================================================================ÄÄÄ*/
+===================================================================ÄÄÄ*/
 void RemoteCameraMode3( GLOBALSHIP * ShipPnt , BYTE i )
 {
 	framelag = Oldframelag;
@@ -2990,7 +2991,6 @@ bool Ship2ShipCollide( u_int16_t i , VECTOR * Move_Off )
 	float Move_Length;
 	float Next_Move_Length;
 	VECTOR Move_Dir;
-	float OldMove;
 	VECTOR	inter;
 	VECTOR	inter2;
 	VECTOR	Norm_Move_Off;
@@ -3002,7 +3002,7 @@ bool Ship2ShipCollide( u_int16_t i , VECTOR * Move_Off )
 	
 	Norm_Move_Off = *Move_Off;
 	NormaliseVector( &Norm_Move_Off );
-	OldMove = VectorLength( &Ships[i].Move_Off);
+	VectorLength( &Ships[i].Move_Off);
 	
 	for( Count = 0; Count < MAX_PLAYERS; Count++ )
 	{
@@ -3089,7 +3089,6 @@ bool CarryonDeathMove( GLOBALSHIP * ShipPnt,BYTE i)
 	QUAT	StepQuat;	
 	BGOBJECT * BGObject;
 	float	ShieldModifier;
-	u_int32_t	OldInWater;
 	bool Impact = false;
 
 	AccellDecell( &ShipPnt->Object.Angle.y , TurnDecell );
@@ -3127,7 +3126,6 @@ bool CarryonDeathMove( GLOBALSHIP * ShipPnt,BYTE i)
 		Impact = true;
 	if( BGObject ) ChangeBGState( BGObject, OWNER_SHIP, WhoIAm, BUMP, 0.0F );
 
-	OldInWater = ShipPnt->Object.Flags & SHIP_InWater;
 	ShipPnt->Object.Flags &= ~SHIP_InWater;
 	if( InWater( ShipPnt->Object.Group , &ShipPnt->Object.Pos , &ShieldModifier) )
 	{

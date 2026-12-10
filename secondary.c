@@ -266,7 +266,7 @@ bool		ShowNamesAnyway = false;
 
 u_int16_t		GlobalSecBullsID = 0;
 
-int8_t	*	DebugSecStrings[] = {
+char	*	DebugSecStrings[] = {
 
 			"Mug Missile",					// Secondary Weapons
 			"Heatseeker Missile",
@@ -987,9 +987,7 @@ static int16_t	OnceOnlyFlag = 0;
 	VECTOR	Dir;
 	VECTOR	DropVector;
 	VECTOR	recoil;
-	int		firing;
 
-	firing = 0;
 
 #if SCATTER_TEST
 	int16_t	Count;
@@ -1090,7 +1088,6 @@ static int16_t	OnceOnlyFlag = 0;
 	
 				if( SecondaryAmmo[ Ships[ WhoIAm ].Secondary ] )
 				{
-					firing = 1;
 					ApplyMatrix( &Ships[WhoIAm].Object.FinalMat, &Forward, &Dir );
 					ApplyMatrix( &Ships[WhoIAm].Object.FinalMat, &SlideUp, &UpVector );		/* Calc Up Vector */
 	
@@ -2179,9 +2176,7 @@ bool ProcessMines( u_int16_t i )
 	u_int16_t		Owner;
 	float		Radius;
 	u_int16_t		BulletID;
-	float		NewFramelag;
 
-	NewFramelag = ( framelag + SecBulls[i].FramelagAddition );
 	if( SecBulls[i].FramelagAddition != 0.0F )
 	{
 		SecBulls[i].FramelagAddition = 0.0F;
@@ -4659,6 +4654,7 @@ void CreateShockwave( u_int16_t OwnerType, u_int16_t Owner, VECTOR * Pos, u_int1
 ===================================================================*/
 void ExplodeSecondary( VECTOR * Pos, u_int16_t Group, u_int16_t OwnerType, u_int16_t Owner, u_int16_t ID, float ShockwaveSize )
 {
+	(void) Pos; (void) Group;
 	u_int16_t	i;
 	u_int16_t	Next;
 
@@ -6582,7 +6578,7 @@ void HUDNames( void )
 	Input		:	Nothing
 	Output		:	Nothing
 ===================================================================*/
-void DispInGameText( VECTOR * Pos, int8_t * Text )
+void DispInGameText( VECTOR * Pos, char * Text )
 {
 	MATRIX	FinalMatrix;
 	VECTOR	DirVector;
@@ -6626,7 +6622,7 @@ void DispInGameText( VECTOR * Pos, int8_t * Text )
 void DispHUDNames( void )
 {
 	int16_t	Count;
-	int8_t	TempString[ 32 ];
+	char	TempString[ 32 ];
 	u_int16_t	Ship;
 	BYTE	MyTeam;
 	BYTE	ShipsTeam;
@@ -7071,7 +7067,6 @@ void CreateTentacle( u_int16_t i )
 	MATRIX		TempMat;
 	u_int8_t		Red1, Green1, Blue1, Trans1;
 	u_int8_t		Red2, Green2, Blue2, Trans2;
-	float		Frame;
 
 	Poly = SecBulls[i].poly;
 	for( Count = 0; Count < SecBulls[ i ].numpolys; Count++ )
@@ -7108,9 +7103,6 @@ void CreateTentacle( u_int16_t i )
 	Red2 = 64;
 	Green2 = 64;
 	Blue2 = 64;
-
-	Frame = (float) ( ( SecBulls[i].LifeCount / 2.0F ) - (float) ( floor( ( SecBulls[i].LifeCount / 2.0F ) / ScatterTrail_Header->Num_Frames )
-					* ScatterTrail_Header->Num_Frames ) );
 
 	for( Count = (int16_t) SecBulls[i].RetractPos; Count < SecBulls[ i ].NumOldPos; Count++ )
 	{
@@ -8395,6 +8387,7 @@ void CreateSplash( VECTOR * Pos, VECTOR * DirVector, u_int16_t Group )
 ===================================================================*/
 u_int16_t TargetClosestEnemy( VECTOR * Pos, VECTOR * Dir, u_int16_t Group, u_int16_t MeType, u_int16_t Me, float ViewConeCos, float * ClosestCos )
 {
+	(void) Me; (void) MeType;
 	float		Cos;
 	u_int16_t		ClosestEnemy = (u_int16_t) -1;
 	VECTOR		TempVector;

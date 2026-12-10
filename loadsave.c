@@ -82,7 +82,7 @@
 #define MAX_SAVEGAME_FILENAME		128
 
 
-bool SaveSnapShot( int8_t * Filename );
+bool SaveSnapShot( char * Filename );
 																   
 /*===================================================================
 		Externals ...
@@ -133,9 +133,10 @@ extern	int16_t			NumLevels;
 
 bool PreInGameLoad( MENUITEM * MenuItem )
 {
+	(void) MenuItem;
 	FILE	*	fp;
 	int16_t		i;
-	int8_t		buf[ 256 ];
+	char		buf[ 256 ];
 	u_int32_t		MagicNumber;
 	u_int32_t		VersionNumber;
 
@@ -201,9 +202,10 @@ bool PreInGameLoad( MENUITEM * MenuItem )
 extern px_timer_t countdown_timer;
 void InGameLoad( MENUITEM * MenuItem )
 {
+	(void) MenuItem;
 	FILE	*	fp;
-	int8_t		buf[ 256 ];
-	int8_t		biker[ 256 ];
+	char		buf[ 256 ];
+	char		biker[ 256 ];
 	int16_t		i;
 	int16_t		Hours, Minutes, Seconds;
 	int16_t		KilledEnemiesNum, InitEnemiesNum;
@@ -423,12 +425,13 @@ char *GetMissionName( char *levelname )
 ===================================================================*/
 bool InGameSave( MENUITEM * MenuItem )
 {
+	(void) MenuItem;
 	FILE	*	fp;
 	FILE	*	f;
 	int16_t		i;
 	int8_t		RealLevelName[ 128 + 1 ];
-	int8_t		Filename[ 256 ];
-	int8_t		SFilename[ 256 ];
+	char		Filename[ 256 ];
+	char		SFilename[ 256 ];
 	int16_t		Hours, Minutes, Seconds;
 	int8_t		sep = 0;
 	u_int32_t		MagicNumber = MAGIC_NUMBER;
@@ -564,8 +567,8 @@ char *SavedGameInfo( int slot )
 {
 	static char info[ 256 ];
 	FILE	*	fp;
-	int8_t		buf[ 256 ];
-	int8_t		biker[ 256 ];
+	char		buf[ 256 ];
+	char		biker[ 256 ];
 	int16_t		i;
 	int16_t		Hours, Minutes, Seconds;
 	int16_t		KilledEnemiesNum, InitEnemiesNum;
@@ -613,7 +616,7 @@ char *SavedGameInfo( int slot )
 		fread( &KilledEnemiesNum, sizeof( NumKilledEnemies ), 1, fp );
 		fread( &Lives, sizeof( Lives ), 1, fp );
 		if ( strcasecmp( biker, DEFAULT_PLAYER_NAME ) )
-			sprintf( info, "%s in %s %hd'%02hd %hd/%hd",
+			snprintf( info, sizeof( info ), "%s in %s %hd'%02hd %hd/%hd",
 				biker,
 				LevelName,
 				Hours * 60 + Minutes, Seconds,

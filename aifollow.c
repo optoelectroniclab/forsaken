@@ -38,14 +38,12 @@ extern	VECTOR	SlideUp;
 ===================================================================*/
 void AI_AIR_FOLLOWPATH( register ENEMY * Enemy )
 {
-	OBJECT * SObject;
 	NODE * TNode;
 	VECTOR	TempVector = { 0.0F , 0.0F , 0.0F };
 	VECTOR	TempUpVector;
 	VECTOR	TempForwardVector;
 	u_int16_t	MineIndex;
 
-	SObject = &Enemy->Object;
 
 	AI_THINK( Enemy , false , false );
 
@@ -83,7 +81,7 @@ void AI_AIR_FOLLOWPATH( register ENEMY * Enemy )
 	}
 	
 	
-	if( TNode = (NODE*) Enemy->TNode )
+	if( ( TNode = (NODE*) Enemy->TNode ) )
 	{
 		if( !(Enemy->Object.NodeNetwork&TNode->NetMask) )
 		{
@@ -187,10 +185,8 @@ void AI_AIR_FOLLOWPATH( register ENEMY * Enemy )
 ===================================================================*/
 void AI_CRAWL_FOLLOWPATH( register ENEMY * Enemy )
 {
-	OBJECT * SObject;
 	NODE * TNode;
 
-	SObject = &Enemy->Object;
 
 	AI_THINK( Enemy , false , false);
 
@@ -227,7 +223,7 @@ void AI_CRAWL_FOLLOWPATH( register ENEMY * Enemy )
 	}
 
 	
-	if( TNode = (NODE*) Enemy->TNode )
+	if( ( TNode = (NODE*) Enemy->TNode ) )
 	{
 
 		if( !(EnemyTypes[Enemy->Type].Behave.Flags & AI_BEHAVIOUR_NOTURN) )

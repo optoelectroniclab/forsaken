@@ -34,6 +34,7 @@ GLenum render_last_gl_error = GL_NO_ERROR;
 // description of last render error
 const char * render_error_description( int e )
 {
+	(void) e;
 	CHECK_GL_ERRORS;
 	if(render_last_gl_error != GL_NO_ERROR)
 		return (const char *) gluErrorString(render_last_gl_error);
@@ -508,7 +509,7 @@ static bool set_defaults( void )
 	return true;
 }
 
-static resize_viewport( int width, int height )
+static void resize_viewport( int width, int height )
 {
 	render_viewport_t viewport;
 	viewport.X = 0;
@@ -525,8 +526,6 @@ gl_caps_t caps;
 
 static void detect_caps( void )
 {
-	int i, max;
-
 	//check whether anisotropic filtering extension is supported
 	caps.anisotropic = 0.0f;
 
@@ -538,6 +537,7 @@ static void detect_caps( void )
 	// OSX 10.8.2, AMD Radeon HD 6750M, GL 2.1 ATI-1.0.29, shader 1.20
 	caps.anisotropic = 16.0f;
   #else
+	int i, max;
 	glGetIntegerv(GL_NUM_EXTENSIONS,&max);
 	for(i = 0; i < max; i++ )
 	{
@@ -726,6 +726,7 @@ bool FSClearBlack(void)
 
 bool FSClearDepth(XYRECT * rect)
 {
+	(void) rect;
 	glClearDepth(1.0f);
 	glClear(GL_DEPTH_BUFFER_BIT);
 	return true;

@@ -347,7 +347,6 @@ void DisplayBSPNode( BSP_NODE * Node )
 	COLOR		tempcolor;
 	float			D;
 	BSP_NODE	*	TempNode;
-	float			NumNodes = 0.0F;
 	int16_t			NodeNum;
 #endif
 
@@ -373,7 +372,6 @@ void DisplayBSPNode( BSP_NODE * Node )
 			while( TempNode )
 			{
 				TempNode = TempNode->Parent;
-				NumNodes += 1.0F;
 			}
 		
 			while( Node )
@@ -437,7 +435,6 @@ void DisplayBSPNode( BSP_NODE * Node )
 				}
 		
 				Node = Node->Parent;
-				NumNodes--;
 			}
 			break;
 
@@ -646,6 +643,7 @@ void KillAllSphereZones( void )
 void DisplaySphereZone( VECTOR * Pos, float Radius, u_int16_t Group,
 					   u_int8_t Red, u_int8_t Green, u_int8_t Blue, u_int8_t Trans )
 {
+	(void) Trans;
 	float	Scale;
 	u_int16_t	Model;
 
@@ -732,11 +730,7 @@ void DisplayDirAndUp( VECTOR * Pos, VECTOR * Dir, VECTOR *Up, u_int16_t Group )
 {
 	u_int16_t	Model;
 	QUAT	TempQuat;
-	VECTOR	TempDir;
 
-	TempDir.x = -Dir->x;
-	TempDir.y = -Dir->y;
-	TempDir.z = -Dir->z;
 
 	Model =	FindFreeModel();
 
@@ -993,6 +987,7 @@ void KillNodeCubeLines( void )
 ===================================================================*/
 bool MakeNewSkinExec( LPLVERTEX Verts, LPTRIANGLE Tris, int16_t	NumVerts, int16_t NumTris )
 {
+	(void) Tris; (void) NumTris;
     LPLVERTEX	lpBufStart = NULL;//, lpInsStart, lpPointer;
 
 	if( Num_Skin_Execs >= MAXSKINEXECS )
@@ -1229,6 +1224,7 @@ bool CreatePortalExecList( MLOADHEADER * Mloadheader, int16_t NumVisible )
 ===================================================================*/
 bool MakeNewPortalExec( LPLVERTEX Verts, LPTRIANGLE Tris, int16_t NumVerts, int16_t NumTris )
 {
+	(void) Tris; (void) NumTris;
     LPLVERTEX	lpBufStart = NULL;//, lpInsStart, lpPointer;
 
 	if( Num_Portal_Execs >= MAXPORTALEXECS )
