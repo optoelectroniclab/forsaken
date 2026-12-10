@@ -534,7 +534,6 @@ void MatrixTranspose( MATRIX * m1, MATRIX * m2 )
 	Input		:	u_int16_t		Max
 	Output		:	Nothing
 ===================================================================*/
-
 u_int16_t	Random_Range( u_int16_t Max )
 {
 	u_int16_t	bit1, bit2;
@@ -554,6 +553,7 @@ u_int16_t	Random_Range( u_int16_t Max )
 
 	return( ( Seed1 & 32767 ) % Max );
 }
+
 
 float Random_Range_Float( float Max )
 {

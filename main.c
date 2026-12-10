@@ -28,7 +28,7 @@
 //
 
 bool Debug = true;
-bool ShowFrameRate = true;
+bool ShowFrameRate = false;
 bool ShowInfo = false;
 
 int cliSleep = 0;
