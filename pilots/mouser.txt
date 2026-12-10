@@ -1,0 +1,51 @@
+NAME		mouser
+BIKE		0
+BIKECOMP		1
+AUTOLEVEL		0.050000
+INVERT		0
+INVERT_TURN	0
+SENSITIVITY		0.470588 0.470588
+UP		down	(null)
+DOWN		up	(null)
+LEFT		left	(null)
+RIGHT		right	(null)
+FORWARD		a	right_mouse
+BACKWARD		z
+MOVE_UP		[-]
+MOVE_DOWN		[+]
+MOVE_LEFT		1
+MOVE_RIGHT		3
+ROLL_LEFT		q	(null)
+ROLL_RIGHT		e	(null)
+MOVE		middle_mouse
+NITRO		s
+FIRE1		left_mouse	(null)
+FIRE2		(null)
+MINE		b
+NEXT1		page_down
+NEXT2		home
+PREV1		page_up
+PREV2		end
+SENDTEXT		return
+FULL_REARVIEW		r
+HEADLIGHTS		h
+SELECT1		1	`
+SELECT1		2	1
+SELECT1		3	4
+SELECT1		4	3
+SELECT1		5	2
+SELECT1		6	5
+SELECT2		1	6
+SELECT2		2	7
+SELECT2		4	8
+SELECT2		5	9
+SELECT2		6	0
+SELECT2		7	-
+SELECT2		8	y
+SELECT2		9	u
+SELECT2		10	i
+PREFERRED1		 5 4 1 2 3 0
+PREFERRED2		 6 3 5 4 1 0 9 8 7
+MACRO1	you ugly son of a bitch...
+MACRO2	Time to die...
+MACRO3	I will tear your soul apart...
