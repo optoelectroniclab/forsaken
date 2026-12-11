@@ -4029,7 +4029,7 @@ void KillUsedEnemy( ENEMY * Object )
 		if( !EternityQuietKill )
 		{
 			NumKilledEnemies++;
-			EternityEnemyKilled();
+			EternityEnemyKilled( Object );
 		}
 		StopEnemyBikerTaunt( Object );
 		Object->Alive = false;

@@ -26,6 +26,7 @@
 #include "object.h"
 #include "networking.h"
 #include "ships.h"
+#include "testkeys.h"
 
 
 extern MENU MENU_NEW_Battle;
@@ -571,6 +572,13 @@ static void ReadKeyboard( void )
 
 	for( i = 0; i < SDLK_LAST; i++ )
 		key_state[ new_input ][ i ] = keys[ i ];
+
+#ifdef DEBUG_ON
+	// scripted test key ( -TestKeys ): pushed events do not change the polled state
+	i = testkeys_held();
+	if( ( i >= 0 ) && ( i < SDLK_LAST ) )
+		key_state[ new_input ][ i ] = 1;
+#endif
 }
 
 void clear_last_mouse_state(void)

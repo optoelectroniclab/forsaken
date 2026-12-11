@@ -251,12 +251,44 @@ static bool ParseCommandLine(char* lpCmdLine)
 			QuickStart = QUICKSTART_Eternity;
 		}
 
+		// Eternity sub-mode: 1 = 10 minute rounds, 2 = survival
+		else if ( !strcasecmp( option, "EternityMode" ) )
+		{
+			option = strtok( NULL, " " );
+			if( !option ) break;
+			EternityCmdMode = atoi( option );
+		}
+
+		// Eternity level ( short name of a multiplayer level )
+		else if ( !strcasecmp( option, "EternityLevel" ) )
+		{
+			option = strtok( NULL, " " );
+			if( !option ) break;
+			strncpy( EternityCmdLevel, option, sizeof( EternityCmdLevel ) - 1 );
+		}
+
 #ifdef DEBUG_ON
 		// test drive: start Eternity and fly the player through the level ( eternity_test.c )
 		else if ( !strcasecmp( option, "EternityTour" ) )
 		{
 			QuickStart = QUICKSTART_Eternity;
 			EternityTour = true;
+		}
+
+		// shorter Eternity rounds and levels for tests: times are divided by n
+		else if ( !strcasecmp( option, "EternityTimeScale" ) )
+		{
+			option = strtok( NULL, " " );
+			if( !option ) break;
+			EternityCmdTimeScale = atoi( option );
+		}
+
+		// tour without god mode: the player is destroyed every n seconds
+		else if ( !strcasecmp( option, "EternityTourDie" ) )
+		{
+			option = strtok( NULL, " " );
+			if( !option ) break;
+			EternityTourDieSecs = atoi( option );
 		}
 
 		// tour without the quick start ( e.g. started from the menu with -TestKeys )
@@ -390,11 +422,23 @@ extern void render_cleanup( render_info_t * info );
 extern void ReleaseScene(void);
 
 bool QuitRequested = false;
+extern void SetGamePrefs( void );
 void CleanUpAndPostQuit(void)
 {
+	int monitor;
+
 	// check if this function was ran already
     if (QuitRequested)
 		return;
+
+	// start on the monitor the game was quit on next time
+	monitor = display_current();
+	if( monitor >= 0 && monitor != display_wanted )
+	{
+		DebugPrintf( "CleanUpAndPostQuit: saving monitor %d\n", monitor + 1 );
+		display_wanted = monitor;
+		SetGamePrefs();
+	}
 
 	// kill stuff
     ReleaseView();

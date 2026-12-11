@@ -11,6 +11,11 @@
 
 	Script: comma separated "<delay ms>:<key>" steps, the delay counts
 	from the previous step ( the first one from testkeys_init ).
+	"<delay ms>:<key>*<n>" repeats a step n times.
+	A key stays down for about 60 ms. Programs that poll the keyboard
+	state ( SDL_GetKeyState ) instead of reading key events add
+	testkeys_held() to the polled state, since pushed events do not
+	change it.
 	Keys: up down left right return escape space tab backspace,
 	a single letter or digit, or a decimal SDL key code.
 	Example: "8000:down,700:down,700:return"
@@ -22,6 +27,7 @@
 bool testkeys_init( const char * script );	// false: script error ( logged )
 void testkeys_process( void );				// call once per frame before polling events
 bool testkeys_done( void );
+int  testkeys_held( void );					// key that is down now, -1 none
 #endif
 
 #endif	// TESTKEYS_INCLUDED

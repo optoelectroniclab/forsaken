@@ -11,7 +11,7 @@
 #include <SDL.h>
 #include "testkeys.h"
 
-#define TESTKEYS_MAX 64
+#define TESTKEYS_MAX 256
 
 typedef struct { unsigned int delay; int key; } testkey_step;
 
@@ -43,6 +43,8 @@ bool testkeys_init( const char * script )
 	char buf[ 1024 ];
 	char * tok;
 	char * colon;
+	char * star;
+	int key, repeat;
 
 	num_steps = next_step = 0;
 	if( !script ) return false;
@@ -54,10 +56,18 @@ bool testkeys_init( const char * script )
 		colon = strchr( tok, ':' );
 		if( !colon ) { fprintf( stderr, "testkeys: bad step '%s'\n", tok ); return false; }
 		*colon = 0;
-		steps[ num_steps ].delay = (unsigned int) atoi( tok );
-		steps[ num_steps ].key = key_from_name( colon + 1 );
-		if( steps[ num_steps ].key < 0 ) { fprintf( stderr, "testkeys: unknown key '%s'\n", colon + 1 ); return false; }
-		num_steps++;
+		// "<ms>:<key>*<n>" repeats the step n times
+		repeat = 1;
+		star = strchr( colon + 1, '*' );
+		if( star ) { *star = 0; repeat = atoi( star + 1 ); }
+		key = key_from_name( colon + 1 );
+		if( key < 0 ) { fprintf( stderr, "testkeys: unknown key '%s'\n", colon + 1 ); return false; }
+		for( ; repeat > 0 && num_steps < TESTKEYS_MAX; repeat-- )
+		{
+			steps[ num_steps ].delay = (unsigned int) atoi( tok );
+			steps[ num_steps ].key = key;
+			num_steps++;
+		}
 	}
 	last_time = SDL_GetTicks();
 	return true;
@@ -79,25 +89,43 @@ static void push_key( int key, bool down )
 	SDL_PushEvent( &ev );
 }
 
+// the key goes up a few frames after it went down, so polled key states
+// ( KEY_RELEASED ) see the press as well as the menus' key events
+#define TESTKEYS_HOLD_MS 60
+static int held_key = -1;
+static unsigned int held_since;
+
 void testkeys_process( void )
 {
 	unsigned int now;
 
-	if( next_step >= num_steps ) return;
 	now = SDL_GetTicks();
+	if( held_key >= 0 )
+	{
+		if( now - held_since < TESTKEYS_HOLD_MS ) return;
+		push_key( held_key, false );
+		held_key = -1;
+	}
+	if( next_step >= num_steps ) return;
 	if( now - last_time < steps[ next_step ].delay ) return;
 
 	push_key( steps[ next_step ].key, true );
-	push_key( steps[ next_step ].key, false );
+	held_key = steps[ next_step ].key;
+	held_since = now;
 	printf( "testkeys: step %d key %d at %u ms\n", next_step, steps[ next_step ].key, now );
 	fflush( stdout );
 	last_time = now;
 	next_step++;
 }
 
+int testkeys_held( void )
+{
+	return held_key;
+}
+
 bool testkeys_done( void )
 {
-	return next_step >= num_steps;
+	return ( next_step >= num_steps ) && ( held_key < 0 );
 }
 
 #endif	// DEBUG_ON

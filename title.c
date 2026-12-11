@@ -1105,7 +1105,11 @@ MENU	MENU_NEW_StartSinglePlayer = {
 	}
 };
 
-char EternityMenuText[ 128 ];
+char EternityMenuText[ 256 ];
+char EternityModeText[ 64 ];
+void SelectEternityMode( MENUITEM *Item );
+void InitEternityScores( MENU *Menu );
+extern MENU MENU_NEW_EternityScores;
 
 MENU	MENU_NEW_StartEternity = {
 	"", InitEternityGame, NULL, NULL, TITLE_TIMER_NormalPanToRightVDU,
@@ -1115,18 +1119,50 @@ MENU	MENU_NEW_StartEternity = {
 			"eternity", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
 			NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
 
-		{ 0, 50, 200, 50, 0,
-			"", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_ForceFit,
-			(void *)SelectedLevel, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 } ,
+		// level: left / right or return for the level list, like single player
+		{ 0, 32, 200, 32, 0,
+			"", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY |
+											TEXTFLAG_AutoSelect | TEXTFLAG_CheckForRefresh | TEXTFLAG_ForceFit,
+			(void *)SelectedLevel, NULL, InitLevelSelectVDU, DrawFlatMenuName, { NULL }, 0, 0 } ,
 
-		{ 10, 80, 190, 155, 0,
-			"", FONT_Small, TEXTFLAG_ForceFit,
+		{ 0, 48, 200, 48, 0,
+			"", FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_CheckForRefresh,
+			(void *)EternityModeText, NULL, SelectEternityMode, DrawFlatMenuName, { NULL }, 0, 0 } ,
+
+		{ 10, 58, 190, 105, 0,
+			"", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CheckForRefresh,
 			(void *)EternityMenuText, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 } ,
+
+		{ 0, 146, 200, 146, 0,
+			"highscores", FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
+			NULL, &MENU_NEW_EternityScores, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 } ,
 
 		{ 0, 200, 200, 50, 0,
 			LT_MENU_NEW_StartSinglePlayer1/*"start"*/, FONT_Large, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
 			NULL, &MENU_NEW_BetweenLevels, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 } ,
 
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
+	}
+};
+
+#define ETERNITY_SCORE_ROWS	( ETERNITY_MAX_HISCORES )
+char EternityScoreTitle[ 64 ];
+char EternityScoreText[ ETERNITY_SCORE_ROWS ][ 80 ];
+
+#define ETERNITY_SCORE_ROW( N ) \
+		{ 5, 28 + ( N ) * 10, 200, 28 + ( N ) * 10, 0, "", FONT_Small, TEXTFLAG_CentreY | TEXTFLAG_ForceFit, \
+			(void *)EternityScoreText[ N ], NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 }
+
+MENU	MENU_NEW_EternityScores = {
+	"", InitEternityScores, NULL, NULL, 0,
+	{
+		{  0,  0, 200, 20, 0, "", FONT_Medium, TEXTFLAG_CentreX | TEXTFLAG_CentreY | TEXTFLAG_ForceFit,
+			(void *)EternityScoreTitle, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 },
+		ETERNITY_SCORE_ROW( 0 ), ETERNITY_SCORE_ROW( 1 ), ETERNITY_SCORE_ROW( 2 ), ETERNITY_SCORE_ROW( 3 ),
+		ETERNITY_SCORE_ROW( 4 ), ETERNITY_SCORE_ROW( 5 ), ETERNITY_SCORE_ROW( 6 ), ETERNITY_SCORE_ROW( 7 ),
+		ETERNITY_SCORE_ROW( 8 ), ETERNITY_SCORE_ROW( 9 ),
+		{ 0, 140, 200, 140, 0, "back", FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
+			NULL, NULL, MenuItemBack, DrawFlatMenuItem, { NULL }, 0, 0 },
 		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
 };
@@ -8656,17 +8692,53 @@ void ExitTitleLoad( MENU *Menu )
 
 }
 
+static void UpdateEternityMenuText( void );
+
 void InitEternityGame( MENU *Menu )
 {
 	(void) Menu;
 	if ( !EternitySetupGame() )
 	{
-		PrintErrorMessage ( "eternity level " ETERNITY_LEVEL " is not installed", 1, NULL, ERROR_USE_MENUFUNCS );
+		PrintErrorMessage ( "no multiplayer levels are installed", 1, NULL, ERROR_USE_MENUFUNCS );
 		return;
 	}
 	LoadLevelText( NULL );
+	UpdateEternityMenuText();
+}
+
+static void UpdateEternityMenuText( void )
+{
+	snprintf( EternityModeText, sizeof( EternityModeText ), "mode: %s", EternityModeName( EternitySubMode ) );
 	strncpy( EternityMenuText, EternityLevelDescription(), sizeof( EternityMenuText ) - 1 );
 	EternityMenuText[ sizeof( EternityMenuText ) - 1 ] = 0;
+}
+
+void SelectEternityMode( MENUITEM *Item )
+{
+	(void) Item;
+	EternityNextSubMode();
+	UpdateEternityMenuText();
+}
+
+void InitEternityScores( MENU *Menu )
+{
+	ETERNITY_HISCORE	Table[ ETERNITY_MAX_HISCORES ];
+	int					n, i;
+
+	(void) Menu;
+	memset( Table, 0, sizeof( Table ) );
+	n = EternityLoadHiScores( EternitySubMode, Table );
+	snprintf( EternityScoreTitle, sizeof( EternityScoreTitle ), "highscores: %s", EternityModeName( EternitySubMode ) );
+	for( i = 0; i < ETERNITY_SCORE_ROWS; i++ )
+	{
+		if( i < n )
+			snprintf( EternityScoreText[ i ], sizeof( EternityScoreText[ i ] ), "%2d. %-.16s  %d  ( level %d, %s )",
+					  i + 1, Table[ i ].Name, Table[ i ].Score, Table[ i ].Wave, Table[ i ].Level );
+		else if( !i && !n )
+			snprintf( EternityScoreText[ i ], sizeof( EternityScoreText[ i ] ), "no highscores yet" );
+		else
+			EternityScoreText[ i ][ 0 ] = 0;
+	}
 }
 
 void InitSinglePlayerGame( MENU *Menu )
@@ -14820,6 +14892,7 @@ void PrepareNextLevelStart( MENU *Menu )
 	LoadLevelText( NULL );
 	if( EternityMode )
 	{
+		EternitySaveChoices();	// sub-mode and level for the next game
 		strncpy( SelectedLevelText, EternityLevelDescription(), MAX_LEVEL_TEXT_LENGTH - 1 );
 		SelectedLevelText[ MAX_LEVEL_TEXT_LENGTH - 1 ] = 0;
 	}

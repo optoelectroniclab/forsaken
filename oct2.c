@@ -1813,6 +1813,9 @@ void DrawSimplePanel()
 		}
 	}
 
+	// Eternity: highscore table after a round and at game over
+	EternityDrawOverlay();
+
 	if( Ships[WhoIAm].Object.Mode == GAMEOVER_MODE )
 		CenterPrint4x5Text( 
 			"Game Over" , 

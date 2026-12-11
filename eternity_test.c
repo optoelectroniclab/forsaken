@@ -9,7 +9,9 @@
 	- every TOUR_SHOT seconds destroys the nearest enemy the player can
 	  see, through the normal damage path, so kills, waves and pickup
 	  drops are exercised;
-	- writes its progress to the debug log ( prefix "EternityTour:" ).
+	- writes its progress to the debug log ( prefix "EternityTour:" );
+	- -EternityTourDie <s>: no god mode, the player is destroyed every s
+	  seconds ( game over tests; respawn keys come from -TestKeys ).
 ===================================================================*/
 #ifdef DEBUG_ON
 
@@ -42,8 +44,11 @@ extern	ENEMY		*	FirstEnemyUsed;
 extern	ENEMY_TYPES		EnemyTypes[ MAX_ENEMY_TYPES ];
 extern	NODENETWORKHEADER	NodeNetworkHeader;
 extern	NODE		*	NodeInGroup[ MAXGROUPS ];
+extern	int16_t			Lives;
 
 bool	EternityTour = false;
+int		EternityTourDieSecs = 0;
+static	float	DieTimer = 0.0F;
 
 static	float	StepTimer = 0.0F;
 static	float	ShotTimer = 0.0F;
@@ -106,9 +111,29 @@ void ProcessEternityTour( void )
 	NODE *		Node;
 
 	if( !NodeNetworkHeader.State ) return;
-	GodMode = true;
+	GodMode = ( EternityTourDieSecs <= 0 );
 
 	if( Player->Mode != NORMAL_MODE ) return;
+
+	if( EternityTourDieSecs > 0 )
+	{
+		DieTimer += framelag;
+		if( DieTimer >= (float) EternityTourDieSecs * 60.0F )
+		{
+			DieTimer = 0.0F;
+			DebugPrintf( "EternityTour: destroying the player, lives %d, score %d\n", Lives, EternityScore );
+			Ships[ WhoIAm ].Damage = 1024.0F;
+			Ships[ WhoIAm ].ShipThatLastHitMe = MAX_PLAYERS;
+			if( DoDamage( OVERRIDE_INVUL ) == 1 )
+			{
+				// as for a death by an enemy ( models.c )
+				Ships[ WhoIAm ].ShipThatLastKilledMe = MAX_PLAYERS;
+				Player->Mode = DEATH_MODE;
+				Ships[ WhoIAm ].Timer = 0.0F;
+			}
+			return;
+		}
+	}
 
 	if( !Visited[ Player->Group ] )
 	{

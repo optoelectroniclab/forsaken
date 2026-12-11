@@ -51,12 +51,33 @@ All enemy models are global, not level-specific, so any type can be preloaded on
 ### Game flow
 
 - **Status.** Eternity is a single-player game (`STATUS_SinglePlayer`) with the global `EternityMode` set (eternity.c). It uses the normal lives, HUD, respawn and pause handling and needs no network code.
-- **Level.** The fixed multiplayer level `ETERNITY_LEVEL` ("storm", eternity.h) from `battle.dat`. `EternitySetupGame` selects it, sets 5 lives and resets kills and wave.
+- **Level.** Any multiplayer level from `battle.dat`. `EternitySetupGame` selects the level played last (config `EternityLevel`, default `ETERNITY_LEVEL` = "storm"), sets 5 lives and resets kills, wave, score and timers.
 - **Start.**
-  - Menu: start menu disc 3 "Eternity" opens `MENU_NEW_StartEternity` on the right VDU (level name, short description, "start"). "Start" goes through `MENU_NEW_BetweenLevels`, like a single-player game.
-  - Command line: `-Eternity` (`QUICKSTART_Eternity`) starts the level directly.
+  - Menu: start menu disc 3 "Eternity" opens `MENU_NEW_StartEternity` on the right VDU:
+    - level name: left / right changes the level, return opens the level list (same handling as the single-player VDU);
+    - "mode: ...": return switches the sub-mode;
+    - description of the sub-mode;
+    - "start", through `MENU_NEW_BetweenLevels` like a single-player game;
+    - "highscores": the table of the current sub-mode (`MENU_NEW_EternityScores`).
+  - Sub-mode and level are saved in the config (`EternityMode`, `EternityLevel`) when they change and when a game starts.
+  - Command line: `-Eternity` (`QUICKSTART_Eternity`) starts the level directly; `-EternityMode 1|2` and `-EternityLevel <short name>` override the saved choices.
 - **Leaving the mode.** Choosing Single Player, Load Game (it calls `InitSinglePlayerGame`) or Death Match clears `EternityMode`.
 - **No save games.** The in-game menu hides Save Game and Load Game in Eternity.
+
+### Sub-modes, score and highscores
+
+- **Score.** Every enemy the player destroys gives points by its strength: 10 × shield / 8, rounded, at least 10 (`EternityEnemyPoints`). Examples: Swarm 80, Hunter and SnubBot 160, LazerBot, Shade and the bikers 320, Supressor 480, ExCop 640, MineLayer 1690. Quietly removed enemies give nothing.
+- **HUD.** Below the lives: SCORE, and TIME with the round (timed) or the level (survival).
+- **Mode 1, 10 minute rounds** (`ETERNITY_MODE_TIMED`).
+  - When the 10 minutes are up, the score is entered into the highscore table and the table is shown for 12 s in the middle of the screen, in the in-game menu font and colour. The game goes on meanwhile.
+  - A score that enters the table is marked NEW HIGHSCORE and the player's biker says a victory phrase (`SFX_BIKER_VP`).
+  - The next round starts at once with score 0. Shield and hull are restored to at least the start values; weapons, ammo and power-ups are kept.
+  - The wave still rises with the kills (one wave per 8 kills) and is not reset between rounds.
+- **Mode 2, survival** (`ETERNITY_MODE_SURVIVAL`).
+  - The game runs until all lives are lost. The level (the wave of the spawner) rises every 5 minutes instead of by kills, which unlocks tougher enemy types and raises the enemy limits.
+- **Game over** (both modes). The score is entered into the table and the table is shown under "Game Over" until a key is pressed.
+- **Not recorded.** A game left through the in-game menu before game over (and a timed round that is not finished) does not enter the table.
+- **Highscores file.** `configs\eternity_scores.txt`: one line per entry, `<mode> <score> <level reached> <map> <pilot name>`, up to 10 entries per sub-mode.
 
 ### Enemies
 
@@ -108,7 +129,7 @@ Multiplayer levels have no `.NOD`, so `EternityStartLevel` generates one after t
   - Area cool-down: 20 s − 1.5 s × wave, at least 6 s.
 - **Quiet removal.** An enemy that has been for 15 s in an area that is not the player's group, a connected group or a visible group is removed with `EternityQuietKill` set. `KillUsedEnemy` then skips the kill count and pickup drops.
 - **Waves.**
-  - The wave is 1 + kills / 8.
+  - The wave is 1 + kills / 8 (timed mode) or 1 + minutes / 5 (survival).
   - Every 25 kills give an extra life, up to 9.
   - Messages: "ETERNITY WAVE n" and "EXTRA LIFE".
 - **Respawn.** `InitShipStartPos` uses `EternityRespawnPos`: the start position farthest from the enemies, with some randomness.
@@ -131,7 +152,10 @@ All tests run on a hidden desktop (`tools/hiddenrun`), with OpenAL writing to a 
 
 - **hiddenrun.** `hiddenrun -t <s> -i <s> -o <prefix> -- projectx.exe -Window -log -Debug ...`. `-i` (new) captures the window every *i* seconds.
 - **Scripted keys.** `-TestKeys "<ms>:<key>,..."` (debug builds, `testkeys.c`) pushes key presses into the game's own SDL event queue. Example: `-TestKeys "12000:down,1500:down,3000:return,5000:return"` selects Eternity in the start menu and starts it.
+  - `<ms>:<key>*<n>` repeats a step. A key stays down for about 60 ms and is also added to the polled keyboard state (`testkeys_held`, controls.c), so "press any key" prompts (respawn, game over) see it.
 - **Test drive.** `-EternityTour` (debug builds, `eternity_test.c`) starts Eternity with god mode on. It moves the player to a new area every 8 s and destroys the nearest visible enemy every 2 s through the normal damage path. Everything is logged with the prefix `EternityTour:`. `-EternityTourOnly` does the same without the quick start, for example after `-TestKeys`.
+  - `-EternityTourDie <s>` turns god mode off and destroys the player every s seconds (game-over tests, with respawn keys from `-TestKeys "15000:space,2500:space*40"`).
+  - `-EternityTimeScale <n>` divides the round and level times by n.
 - **Results (2026-12-10).**
   - Menu path: the start menu shows ETERNITY, the Eternity VDU screen appears, and the level starts.
   - A 2.5-minute tour reached wave 4. There were 83 spawns of 11 types, including bikers and Mekton, and 47 quiet removals. No errors.

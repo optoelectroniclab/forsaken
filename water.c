@@ -16,6 +16,7 @@
 #include "new3d.h"
 #include "tload.h"
 #include "mload.h"
+extern	MLOADHEADER	Mloadheader;
 #include "transexe.h"
 #include "water.h"
 #include "util.h"
@@ -183,6 +184,11 @@ bool WaterLoad( void )
 	Uint16Pnt = (u_int16_t *) Buffer;
 	NumOfGroups = *Uint16Pnt++;
 	Buffer = (char*) Uint16Pnt;
+	if( NumOfGroups > MAXGROUPS )
+	{
+		DebugPrintf( "Water Load : %d groups in the water file, ignoring the water\n", NumOfGroups );
+		return true;
+	}
 
 	for( i = 0 ; i < NumOfGroups ; i++ )
 	{
@@ -209,7 +215,7 @@ bool WaterLoad( void )
 		return( false );
 	}
 	
-	memset(FirstWaterObject, 0, NumOfWaterObjects * sizeof(FirstWaterObject));	
+	memset(FirstWaterObject, 0, NumOfWaterObjects * sizeof(WATEROBJECT));
 	
 	WO = FirstWaterObject;
 	WO->Group = 0;
@@ -220,6 +226,16 @@ bool WaterLoad( void )
 		Uint16Pnt = (u_int16_t *) Buffer;
 		WO->Group = *Uint16Pnt++;
 		FloatPnt = (float*) Uint16Pnt;
+
+		// a water file that does not match the level ( e.g. nightship.wat ):
+		// keep the water objects read so far instead of writing out of bounds
+		if( WO->Group >= Mloadheader.num_groups )
+		{
+			DebugPrintf( "Water Load : water object %d is in group %d, the level has %d groups, ignoring the rest\n",
+				i, WO->Group, Mloadheader.num_groups );
+			NumOfWaterObjects = (u_int16_t) i;
+			break;
+		}
 
 		WO->Pos.x = *FloatPnt++;
 		WO->Pos.y = *FloatPnt++;

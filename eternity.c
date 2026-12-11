@@ -1,8 +1,11 @@
 /*===================================================================
 	eternity.c : Eternity game mode
 
-	- a single-player game ( STATUS_SinglePlayer ) on the fixed multiplayer
-	  level ETERNITY_LEVEL;
+	- a single-player game ( STATUS_SinglePlayer ) on a multiplayer level
+	  chosen in the menu ( default ETERNITY_LEVEL );
+	- sub-modes: 10 minute rounds with a highscore table after each round,
+	  or survival until all lives are lost with the level rising every
+	  5 minutes; enemies give points by their strength;
 	- multiplayer levels have no .NOD, so the AI node network is generated
 	  from start positions, pickup positions, portals and group centres;
 	- an area is a level group: when the player is in group G, G and the
@@ -10,8 +13,8 @@
 	  of the player's sight;
 	- enemies in far away areas are removed quietly ( no kill count, no
 	  pickups ), so the enemy slots never run out;
-	- the wave ( 1 + kills / ETERNITY_KILLS_PER_WAVE ) raises the number
-	  of enemies and unlocks tougher types.
+	- the wave ( 1 + kills / ETERNITY_KILLS_PER_WAVE, survival: 1 + minutes / 5 )
+	  raises the number of enemies and unlocks tougher types.
 ===================================================================*/
 #include <stdio.h>
 #include <string.h>
@@ -37,6 +40,10 @@
 #include "util.h"
 #include "oct2.h"
 #include "eternity.h"
+#include "render.h"
+#include "sfx.h"
+#include "file.h"
+#include "lua_config.h"
 
 /*===================================================================
 		Externals
@@ -56,6 +63,14 @@ extern	int16_t			NumLevels;
 extern	int16_t			NumInitEnemies;
 extern	LIST			LevelList;
 extern	int				SystemMessageColour;
+extern	int				InGameMenuColour;
+extern	int				FontHeight;
+extern	int				FontWidth;
+extern	int16_t			LevelNum;
+extern	char			biker_name[];
+extern	float			Start_Shield;
+extern	float			Start_Hull;
+extern	render_info_t	render_info;
 bool InitLevels( char * levels_list );
 
 /*===================================================================
@@ -66,6 +81,8 @@ bool InitLevels( char * levels_list );
 #define	ETERNITY_DESPAWN_TIME		( 15.0F * 60.0F )	// time in a far away area before removal
 #define	ETERNITY_MIN_SPAWN_DIST		( 16.0F * SHIP_RADIUS )
 #define	ETERNITY_MIN_ENEMY_DIST		( 3.0F * SHIP_RADIUS )
+#define	ETERNITY_FAR_SPAWN_DIST		( 32.0F * SHIP_RADIUS )	// in sight, only on open levels
+#define	ETERNITY_OPEN_LEVEL_GROUPS	3					// levels with this few groups are "open"
 #define	ETERNITY_MAX_SPAWN_PER_TICK	2
 #define	ETERNITY_MAX_CANDIDATES		( 700 )
 #define	ETERNITY_NODE_MERGE_DIST	( 2.0F * SHIP_RADIUS )
@@ -82,12 +99,34 @@ bool	EternityMode = false;
 bool	EternityQuietKill = false;
 int		EternityKills = 0;
 int		EternityWave = 1;
+int		EternitySubMode = ETERNITY_MODE_TIMED;
+int		EternityScore = 0;
+
+int		EternityCmdMode = 0;
+char	EternityCmdLevel[ 32 ] = "";
+int		EternityCmdTimeScale = 1;
 
 static	float	TickTimer;
 static	float	StartDelay;
 static	float	AreaCooldown[ MAXGROUPS ];
 static	float	FarTime[ MAXENEMIES ];
 static	int		LastLifeKills;
+
+static	float	GameTime;			// 60 Hz units since the start of the game ( survival ) or round ( timed )
+static	int		RoundNum;			// timed: current round, 1..
+static	bool	GameOverDone;		// game over: score recorded
+
+// highscore overlay
+static	float	OverlayTime;		// > 0: table is shown ( 60 Hz units )
+static	bool	OverlayGameOver;	// shown until the game is left
+static	int		OverlayMode;
+static	int		OverlayRank;		// row of the new entry, -1 none
+static	int		OverlayScore;
+static	int		OverlayRound;
+static	ETERNITY_HISCORE	OverlayTable[ ETERNITY_MAX_HISCORES ];
+static	int		OverlayCount;
+
+#define	ETERNITY_OVERLAY_TIME	( 12.0F * 60.0F )
 
 typedef struct
 {
@@ -123,24 +162,44 @@ static const ETERNITY_POOL EternityPool[] = {
 				:	( called from the menu or the -Eternity quick start )
 	Output		:	bool	false if the level is not installed
 ===================================================================*/
-bool EternitySetupGame( void )
+static int16_t FindLevel( const char * Name )
 {
 	int16_t i;
 
-	EternityMode = false;
-	if( !InitLevels( MULTIPLAYER_LEVELS ) )
-		return false;
-
 	for( i = 0; i < NumLevels; i++ )
 	{
-		if( !strcasecmp( ShortLevelNames[ i ], ETERNITY_LEVEL ) )
-			break;
+		if( !strcasecmp( ShortLevelNames[ i ], Name ) )
+			return i;
 	}
-	if( i == NumLevels )
-	{
-		DebugPrintf( "Eternity: level %s not found in %s\n", ETERNITY_LEVEL, MULTIPLAYER_LEVELS );
+	return -1;
+}
+
+bool EternitySetupGame( void )
+{
+	int16_t i;
+	char	Name[ 32 ];
+
+	EternityMode = false;
+	if( !InitLevels( MULTIPLAYER_LEVELS ) || ( NumLevels <= 0 ) )
 		return false;
+
+	// level: command line, last played, default, first multiplayer level
+	if( EternityCmdLevel[ 0 ] )
+		strncpy( Name, EternityCmdLevel, sizeof( Name ) - 1 );
+	else
+		config_get_strncpy( Name, sizeof( Name ), "EternityLevel", ETERNITY_LEVEL );
+	Name[ sizeof( Name ) - 1 ] = 0;
+	i = FindLevel( Name );
+	if( i < 0 ) i = FindLevel( ETERNITY_LEVEL );
+	if( i < 0 )
+	{
+		DebugPrintf( "Eternity: level %s not found in %s, using %s\n", Name, MULTIPLAYER_LEVELS, ShortLevelNames[ 0 ] );
+		i = 0;
 	}
+
+	EternitySubMode = EternityCmdMode ? EternityCmdMode : config_get_int( "EternityMode", ETERNITY_MODE_TIMED );
+	if( ( EternitySubMode < 1 ) || ( EternitySubMode > ETERNITY_NUM_MODES ) )
+		EternitySubMode = ETERNITY_MODE_TIMED;
 
 	NewLevelNum = i;
 	LevelList.selected_item = i;
@@ -148,13 +207,318 @@ bool EternitySetupGame( void )
 	EternityMode = true;
 	EternityKills = 0;
 	EternityWave = 1;
+	EternityScore = 0;
 	LastLifeKills = 0;
+	GameTime = 0.0F;
+	RoundNum = 1;
+	GameOverDone = false;
+	OverlayTime = 0.0F;
+	OverlayGameOver = false;
 	return true;
+}
+
+const char * EternityModeName( int Mode )
+{
+	return ( Mode == ETERNITY_MODE_SURVIVAL ) ? "survival" : "10 minute rounds";
 }
 
 const char * EternityLevelDescription( void )
 {
-	return "Endless enemies appear in the areas you approach. Survive as long as you can.";
+	if( EternitySubMode == ETERNITY_MODE_SURVIVAL )
+		return "Survive as long as you can. Every 5 minutes the level rises and tougher enemies appear. "
+			   "The game is over when all lives are lost.";
+	return "Score as many points as you can in 10 minutes. After each round the highscores are shown, "
+		   "your health is restored and the next round starts at once.";
+}
+
+void EternityNextSubMode( void )
+{
+	EternitySubMode = ( EternitySubMode % ETERNITY_NUM_MODES ) + 1;
+	EternitySaveChoices();
+}
+
+// remember sub-mode and level for the next game
+void EternitySaveChoices( void )
+{
+	config_set_int( "EternityMode", EternitySubMode );
+	if( ( NewLevelNum >= 0 ) && ( NewLevelNum < NumLevels ) )
+		config_set_str( "EternityLevel", ShortLevelNames[ NewLevelNum ] );
+	config_save();
+}
+
+/*===================================================================
+	Points for destroying an enemy: by its strength ( shield )
+===================================================================*/
+int EternityEnemyPoints( u_int16_t Type )
+{
+	int Points;
+
+	if( Type >= MAX_ENEMY_TYPES ) return 10;
+	Points = 10 * ( ( EnemyTypes[ Type ].Shield + 4 ) / 8 );
+	if( Points < 10 ) Points = 10;
+	return Points;
+}
+
+/*===================================================================
+	Highscores: one table per sub-mode in ETERNITY_SCORES_FILE,
+	one line per entry: <mode> <score> <wave> <level> <name>
+===================================================================*/
+int EternityLoadHiScores( int Mode, ETERNITY_HISCORE * Table )
+{
+	FILE *	f;
+	char	Line[ 256 ];
+	int		n = 0, m, i;
+	ETERNITY_HISCORE	e;
+
+	f = file_open( ETERNITY_SCORES_FILE, "r" );
+	if( !f ) return 0;
+	while( fgets( Line, sizeof( Line ), f ) )
+	{
+		char * p;
+		int Used = 0;
+
+		memset( &e, 0, sizeof( e ) );
+		if( sscanf( Line, "%d %d %d %31s %n", &m, &e.Score, &e.Wave, e.Level, &Used ) < 4 ) continue;
+		if( ( m != Mode ) || ( Used <= 0 ) ) continue;
+		strncpy( e.Name, Line + Used, sizeof( e.Name ) - 1 );
+		for( p = e.Name; *p; p++ )
+		{
+			if( ( *p == '\r' ) || ( *p == '\n' ) ) { *p = 0; break; }
+		}
+		// keep sorted, highest first
+		for( i = n; ( i > 0 ) && ( Table[ i - 1 ].Score < e.Score ); i-- )
+		{
+			if( i < ETERNITY_MAX_HISCORES ) Table[ i ] = Table[ i - 1 ];
+		}
+		if( i < ETERNITY_MAX_HISCORES )
+		{
+			Table[ i ] = e;
+			if( n < ETERNITY_MAX_HISCORES ) n++;
+		}
+	}
+	fclose( f );
+	return n;
+}
+
+// insert Score into the table of the current sub-mode, returns the row or -1
+static int RecordScore( int Score )
+{
+	ETERNITY_HISCORE	Tables[ ETERNITY_NUM_MODES + 1 ][ ETERNITY_MAX_HISCORES ];
+	int		Counts[ ETERNITY_NUM_MODES + 1 ];
+	int		m, i, Rank = -1;
+	FILE *	f;
+	ETERNITY_HISCORE	e;
+
+	for( m = 1; m <= ETERNITY_NUM_MODES; m++ )
+		Counts[ m ] = EternityLoadHiScores( m, Tables[ m ] );
+
+	m = EternitySubMode;
+	if( Score > 0 )
+	{
+		memset( &e, 0, sizeof( e ) );
+		e.Score = Score;
+		e.Wave = EternityWave;
+		if( ( LevelNum >= 0 ) && ( LevelNum < NumLevels ) )
+			strncpy( e.Level, ShortLevelNames[ LevelNum ], sizeof( e.Level ) - 1 );
+		else
+			strcpy( e.Level, "?" );
+		strncpy( e.Name, biker_name[ 0 ] ? biker_name : "player", sizeof( e.Name ) - 1 );
+
+		for( i = 0; i < Counts[ m ]; i++ )
+		{
+			if( Score > Tables[ m ][ i ].Score ) break;
+		}
+		if( i < ETERNITY_MAX_HISCORES )
+		{
+			int j;
+			int n = Counts[ m ] < ETERNITY_MAX_HISCORES ? Counts[ m ] + 1 : ETERNITY_MAX_HISCORES;
+			for( j = n - 1; j > i; j-- ) Tables[ m ][ j ] = Tables[ m ][ j - 1 ];
+			Tables[ m ][ i ] = e;
+			Counts[ m ] = n;
+			Rank = i;
+
+			f = file_open( ETERNITY_SCORES_FILE, "w" );
+			if( f )
+			{
+				int k;
+				for( k = 1; k <= ETERNITY_NUM_MODES; k++ )
+				{
+					for( j = 0; j < Counts[ k ]; j++ )
+						fprintf( f, "%d %d %d %s %s\n", k, Tables[ k ][ j ].Score, Tables[ k ][ j ].Wave,
+								 Tables[ k ][ j ].Level, Tables[ k ][ j ].Name );
+				}
+				fclose( f );
+			}
+			else
+				DebugPrintf( "Eternity: unable to write %s\n", ETERNITY_SCORES_FILE );
+		}
+	}
+
+	// the overlay shows the table of this sub-mode
+	OverlayMode = m;
+	OverlayCount = Counts[ m ];
+	memcpy( OverlayTable, Tables[ m ], sizeof( OverlayTable ) );
+	OverlayRank = Rank;
+	OverlayScore = Score;
+	OverlayRound = RoundNum;
+
+	DebugPrintf( "Eternity: %s score %d ( round %d, wave %d ) -> %s\n", EternityModeName( m ), Score, RoundNum,
+		EternityWave, ( Rank >= 0 ) ? "highscore" : "no highscore" );
+	if( Rank >= 0 )
+	{
+		DebugPrintf( "Eternity: new highscore, rank %d of %d\n", Rank + 1, Counts[ m ] );
+		PlaySfx( SFX_BIKER_VP, 1.0F );	// acknowledging speech of the player's biker
+	}
+	return Rank;
+}
+
+/*===================================================================
+	Timers: round end ( timed ) and level rise ( survival )
+===================================================================*/
+static float SecondsScaled( int Seconds )
+{
+	int Scale = ( EternityCmdTimeScale > 0 ) ? EternityCmdTimeScale : 1;
+	return (float) Seconds * 60.0F / (float) Scale;
+}
+
+static void EndRound( OBJECT * Player )
+{
+	GLOBALSHIP * Ship = &Ships[ WhoIAm ];
+
+	RecordScore( EternityScore );
+	OverlayGameOver = false;
+	OverlayTime = ETERNITY_OVERLAY_TIME;
+	AddColourMessageToQue( SystemMessageColour, "ROUND %d OVER - SCORE %d", RoundNum, EternityScore );
+
+	// next round at once: health restored, inventory kept
+	RoundNum++;
+	EternityScore = 0;
+	GameTime = 0.0F;
+	if( Player->Mode == NORMAL_MODE )
+	{
+		if( Ship->Object.Shield < Start_Shield ) Ship->Object.Shield = Start_Shield;
+		if( Ship->Object.Hull < Start_Hull ) Ship->Object.Hull = Start_Hull;
+	}
+	DebugPrintf( "Eternity: round %d started, shield %.0f hull %.0f\n", RoundNum, Ship->Object.Shield, Ship->Object.Hull );
+}
+
+static void UpdateTimers( OBJECT * Player )
+{
+	int Wave;
+
+	if( Player->Mode == GAMEOVER_MODE )
+	{
+		if( !GameOverDone )
+		{
+			GameOverDone = true;
+			RecordScore( EternityScore );
+			OverlayGameOver = true;
+			OverlayTime = ETERNITY_OVERLAY_TIME;
+		}
+		return;
+	}
+
+	if( OverlayTime > 0.0F ) OverlayTime -= framelag;
+
+	GameTime += framelag;
+	if( EternitySubMode == ETERNITY_MODE_TIMED )
+	{
+		if( GameTime >= SecondsScaled( ETERNITY_ROUND_SECONDS ) )
+			EndRound( Player );
+	}
+	else
+	{
+		Wave = 1 + (int) ( GameTime / SecondsScaled( ETERNITY_LEVEL_SECONDS ) );
+		if( Wave > EternityWave )
+		{
+			EternityWave = Wave;
+			AddColourMessageToQue( SystemMessageColour, "ETERNITY LEVEL %d", EternityWave );
+			DebugPrintf( "Eternity: survival level %d\n", EternityWave );
+		}
+	}
+}
+
+/*===================================================================
+	HUD lines below the lives
+===================================================================*/
+void EternityDrawHUD( void )
+{
+	char	Buf[ 64 ];
+	int		Secs;
+
+	if( !EternityMode ) return;
+
+	Print4x5Text( "SCORE", 8, FontHeight * 2, 2 );
+	snprintf( Buf, sizeof( Buf ), "%d", EternityScore );
+	Print4x5Text( Buf, 8 + ( 8 * FontWidth ), FontHeight * 2, 1 );
+
+	if( EternitySubMode == ETERNITY_MODE_TIMED )
+	{
+		Secs = (int) ( ( SecondsScaled( ETERNITY_ROUND_SECONDS ) - GameTime ) / 60.0F + 0.999F );
+		if( Secs < 0 ) Secs = 0;
+		Print4x5Text( "TIME", 8, FontHeight * 3, 2 );
+		snprintf( Buf, sizeof( Buf ), "%d:%02d  ROUND %d", Secs / 60, Secs % 60, RoundNum );
+	}
+	else
+	{
+		Secs = (int) ( GameTime / 60.0F );
+		Print4x5Text( "TIME", 8, FontHeight * 3, 2 );
+		snprintf( Buf, sizeof( Buf ), "%d:%02d  LEVEL %d", Secs / 60, Secs % 60, EternityWave );
+	}
+	Print4x5Text( Buf, 8 + ( 8 * FontWidth ), FontHeight * 3, 1 );
+}
+
+/*===================================================================
+	Highscore table overlay ( in-game menu font and colour )
+===================================================================*/
+void EternityDrawOverlay( void )
+{
+	char	Buf[ 96 ];
+	int		y, i, Col, Line;
+
+	if( !EternityMode ) return;
+	if( !OverlayGameOver && ( OverlayTime <= 0.0F ) ) return;
+	if( OverlayGameOver && ( Ships[ WhoIAm ].Object.Mode != GAMEOVER_MODE ) ) return;
+
+	Line = FontHeight + 2;
+	if( OverlayGameOver )
+		y = ( render_info.window_size.cy >> 1 );					// below "Game Over"
+	else
+		y = ( render_info.window_size.cy >> 1 ) - ( Line * 8 );
+
+	if( OverlayGameOver )
+		snprintf( Buf, sizeof( Buf ), "ETERNITY %s - FINAL SCORE %d", EternityModeName( OverlayMode ), OverlayScore );
+	else
+		snprintf( Buf, sizeof( Buf ), "ETERNITY - ROUND %d OVER - SCORE %d", OverlayRound, OverlayScore );
+	CenterPrint4x5Text( Buf, y, InGameMenuColour );
+	y += Line;
+
+	if( OverlayRank >= 0 )
+	{
+		snprintf( Buf, sizeof( Buf ), "NEW HIGHSCORE - RANK %d", OverlayRank + 1 );
+		CenterPrint4x5Text( Buf, y, 1 );
+	}
+	y += Line * 2;
+
+	snprintf( Buf, sizeof( Buf ), "%-3s %-16s %7s %5s  %-10s", "", "NAME", "SCORE", "LEVEL", "MAP" );
+	CenterPrint4x5Text( Buf, y, InGameMenuColour );
+	y += Line;
+
+	if( !OverlayCount )
+	{
+		CenterPrint4x5Text( "NO HIGHSCORES YET", y, InGameMenuColour );
+		return;
+	}
+	for( i = 0; i < OverlayCount; i++ )
+	{
+		char Num[ 8 ];
+		snprintf( Num, sizeof( Num ), "%d.", i + 1 );
+		snprintf( Buf, sizeof( Buf ), "%-3s %-16.16s %7d %5d  %-10.10s", Num, OverlayTable[ i ].Name,
+				  OverlayTable[ i ].Score, OverlayTable[ i ].Wave, OverlayTable[ i ].Level );
+		Col = ( i == OverlayRank ) ? 1 : InGameMenuColour;
+		CenterPrint4x5Text( Buf, y, Col );
+		y += Line;
+	}
 }
 
 /*===================================================================
@@ -173,6 +537,8 @@ bool EternityPreLoadEnemies( int16_t * NextModel )
 			Msg( "Eternity: unable to preload enemy type %d\n", EternityPool[ i ].Type );
 			return false;
 		}
+		DebugPrintf( "Eternity: %s from wave %d, shield %d, %d points\n", EnemyTypes[ EternityPool[ i ].Type ].ModelFilename,
+			EternityPool[ i ].MinWave, EnemyTypes[ EternityPool[ i ].Type ].Shield, EternityEnemyPoints( EternityPool[ i ].Type ) );
 	}
 	NumInitEnemies = 0;
 	return true;
@@ -359,15 +725,20 @@ void EternityStartLevel( void )
 /*===================================================================
 	Procedure	:	Kill bookkeeping ( called from KillUsedEnemy )
 ===================================================================*/
-void EternityEnemyKilled( void )
+void EternityEnemyKilled( ENEMY * Enemy )
 {
 	int Wave;
 
 	if( !EternityMode || EternityQuietKill ) return;
+	if( Ships[ WhoIAm ].Object.Mode == GAMEOVER_MODE ) return;
 
 	EternityKills++;
+	if( Enemy )
+		EternityScore += EternityEnemyPoints( Enemy->Type );
+
+	// survival: the level rises with time ( UpdateTimers ), timed: with kills
 	Wave = 1 + ( EternityKills / ETERNITY_KILLS_PER_WAVE );
-	if( Wave > EternityWave )
+	if( ( EternitySubMode == ETERNITY_MODE_TIMED ) && ( Wave > EternityWave ) )
 	{
 		EternityWave = Wave;
 		AddColourMessageToQue( SystemMessageColour, "ETERNITY WAVE %d", EternityWave );
@@ -432,22 +803,32 @@ static bool TooCloseToEnemy( VECTOR * Pos )
 	return false;
 }
 
-// pick a node in Group that is far enough from the player and out of sight
+// pick a node in Group that is far enough from the player and out of sight;
+// open levels where everything is in sight ( one room ): far away in sight
 static NODE * ChooseSpawnNode( u_int16_t Group, VECTOR * PlayerPos, u_int16_t PlayerGroup )
 {
 	NODE *	Node;
 	NODE *	Ok[ 64 ];
-	int		NumOk = 0;
+	NODE *	Far[ 64 ];
+	int		NumOk = 0, NumFar = 0;
+	float	d;
 
 	for( Node = NodeInGroup[ Group ]; Node && ( NumOk < 64 ); Node = Node->NextNodeInGroup )
 	{
-		if( DistanceVector2Vector( &Node->Pos, PlayerPos ) < ETERNITY_MIN_SPAWN_DIST ) continue;
-		if( AI_ClearLOS( PlayerPos, PlayerGroup, &Node->Pos ) ) continue;
+		d = DistanceVector2Vector( &Node->Pos, PlayerPos );
+		if( d < ETERNITY_MIN_SPAWN_DIST ) continue;
 		if( TooCloseToEnemy( &Node->Pos ) ) continue;
+		if( AI_ClearLOS( PlayerPos, PlayerGroup, &Node->Pos ) )
+		{
+			if( ( d >= ETERNITY_FAR_SPAWN_DIST ) && ( NumFar < 64 ) ) Far[ NumFar++ ] = Node;
+			continue;
+		}
 		Ok[ NumOk++ ] = Node;
 	}
-	if( !NumOk ) return NULL;
-	return Ok[ Random_Range( (u_int16_t) NumOk ) ];
+	if( NumOk ) return Ok[ Random_Range( (u_int16_t) NumOk ) ];
+	if( NumFar && ( Mloadheader.num_groups <= ETERNITY_OPEN_LEVEL_GROUPS ) )
+		return Far[ Random_Range( (u_int16_t) NumFar ) ];
+	return NULL;
 }
 
 static ENEMY * SpawnEnemy( NODE * Node, VECTOR * PlayerPos )
@@ -526,6 +907,7 @@ void ProcessEternity( void )
 	}
 
 	Player = &Ships[ WhoIAm ].Object;
+	UpdateTimers( Player );
 	if( Player->Mode != NORMAL_MODE )
 	{
 		StartDelay = ETERNITY_START_DELAY;		// give the player time after respawning

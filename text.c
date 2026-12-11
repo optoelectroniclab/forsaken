@@ -26,6 +26,7 @@
 #include "util.h"
 #include "render.h"
 #include "timer.h"
+#include "eternity.h"
 
 #define MSG_VERSION_NUMBER 1
 
@@ -663,6 +664,7 @@ void PrintScoreSort( void )
 	{
 		Print4x5Text( LIVES , 8 , FontHeight , 2 );
 		Printu_int16_t( (u_int16_t) Lives , 8+(8*FontWidth) , FontHeight , 1 );
+		EternityDrawHUD();
 		return;
 	}
 
