@@ -81,7 +81,8 @@ bool InitLevels( char * levels_list );
 #define	ETERNITY_DESPAWN_TIME		( 15.0F * 60.0F )	// time in a far away area before removal
 #define	ETERNITY_MIN_SPAWN_DIST		( 16.0F * SHIP_RADIUS )
 #define	ETERNITY_MIN_ENEMY_DIST		( 3.0F * SHIP_RADIUS )
-#define	ETERNITY_FAR_SPAWN_DIST		( 32.0F * SHIP_RADIUS )	// in sight, only on open levels
+#define	ETERNITY_OPEN_SPAWN_DIST	( 6.0F * SHIP_RADIUS )	// open levels: absolute minimum distance
+#define	ETERNITY_OPEN_SPAWN_FRAC	0.6F					// open levels: at least this part of the farthest node distance
 #define	ETERNITY_OPEN_LEVEL_GROUPS	3					// levels with this few groups are "open"
 #define	ETERNITY_MAX_SPAWN_PER_TICK	2
 #define	ETERNITY_MAX_CANDIDATES		( 700 )
@@ -804,31 +805,41 @@ static bool TooCloseToEnemy( VECTOR * Pos )
 }
 
 // pick a node in Group that is far enough from the player and out of sight;
-// open levels where everything is in sight ( one room ): far away in sight
+// open levels where everything is in sight ( one room, often small ): one of the
+// farthest nodes, in sight, scaled to the size of the room
 static NODE * ChooseSpawnNode( u_int16_t Group, VECTOR * PlayerPos, u_int16_t PlayerGroup )
 {
 	NODE *	Node;
 	NODE *	Ok[ 64 ];
-	NODE *	Far[ 64 ];
-	int		NumOk = 0, NumFar = 0;
-	float	d;
+	NODE *	Open[ 64 ];
+	float	OpenDist[ 64 ];
+	int		NumOk = 0, NumOpen = 0, i, n;
+	float	d, MaxDist = 0.0F;
+	bool	OpenLevel = ( Mloadheader.num_groups <= ETERNITY_OPEN_LEVEL_GROUPS );
 
 	for( Node = NodeInGroup[ Group ]; Node && ( NumOk < 64 ); Node = Node->NextNodeInGroup )
 	{
 		d = DistanceVector2Vector( &Node->Pos, PlayerPos );
+		if( OpenLevel && ( d >= ETERNITY_OPEN_SPAWN_DIST ) && ( NumOpen < 64 ) && !TooCloseToEnemy( &Node->Pos ) )
+		{
+			Open[ NumOpen ] = Node;
+			OpenDist[ NumOpen++ ] = d;
+			if( d > MaxDist ) MaxDist = d;
+		}
 		if( d < ETERNITY_MIN_SPAWN_DIST ) continue;
 		if( TooCloseToEnemy( &Node->Pos ) ) continue;
-		if( AI_ClearLOS( PlayerPos, PlayerGroup, &Node->Pos ) )
-		{
-			if( ( d >= ETERNITY_FAR_SPAWN_DIST ) && ( NumFar < 64 ) ) Far[ NumFar++ ] = Node;
-			continue;
-		}
+		if( AI_ClearLOS( PlayerPos, PlayerGroup, &Node->Pos ) ) continue;
 		Ok[ NumOk++ ] = Node;
 	}
 	if( NumOk ) return Ok[ Random_Range( (u_int16_t) NumOk ) ];
-	if( NumFar && ( Mloadheader.num_groups <= ETERNITY_OPEN_LEVEL_GROUPS ) )
-		return Far[ Random_Range( (u_int16_t) NumFar ) ];
-	return NULL;
+	if( !NumOpen ) return NULL;
+
+	// keep the farthest ones
+	for( i = 0, n = 0; i < NumOpen; i++ )
+	{
+		if( OpenDist[ i ] >= ETERNITY_OPEN_SPAWN_FRAC * MaxDist ) Open[ n++ ] = Open[ i ];
+	}
+	return Open[ Random_Range( (u_int16_t) n ) ];
 }
 
 static ENEMY * SpawnEnemy( NODE * Node, VECTOR * PlayerPos )
@@ -933,6 +944,8 @@ void ProcessEternity( void )
 	if( MaxAlive > 32 ) MaxAlive = 32;
 	PerArea = 1 + ( EternityWave + 1 ) / 2;
 	if( PerArea > 5 ) PerArea = 5;
+	if( ( Mloadheader.num_groups <= ETERNITY_OPEN_LEVEL_GROUPS ) && ( PerArea < MaxAlive / 2 ) )
+		PerArea = MaxAlive / 2;		// open levels: few areas, so allow more in each
 	Cooldown = ( 20.0F - 1.5F * (float) EternityWave ) * 60.0F;
 	if( Cooldown < 6.0F * 60.0F ) Cooldown = 6.0F * 60.0F;
 

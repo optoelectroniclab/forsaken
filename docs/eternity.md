@@ -123,6 +123,7 @@ Multiplayer levels have no `.NOD`, so `EternityStartLevel` generates one after t
   - not within 3 ship radii of another enemy.
 
   At most 2 enemies spawn per step. When an area reaches its limit, it gets a cool-down.
+- **Open levels.** Levels with at most 3 groups (one big room such as accworld, probeworld or pyramid) often have no node out of sight, and their rooms can be smaller than the 16-radius minimum. If no node passes the normal rules there, the spawner picks a node in sight, at least 6 ship radii away and at least 60 % of the distance to the farthest usable node. The per-area limit on these levels is at least half the alive limit.
 - **Limits by wave.**
   - Alive at once: 4 + 2 × wave, at most 32.
   - Per area: 1 + (wave + 1) / 2, at most 5.
@@ -160,3 +161,9 @@ All tests run on a hidden desktop (`tools/hiddenrun`), with OpenAL writing to a 
   - Menu path: the start menu shows ETERNITY, the Eternity VDU screen appears, and the level starts.
   - A 2.5-minute tour reached wave 4. There were 83 spawns of 11 types, including bikers and Mekton, and 47 quiet removals. No errors.
   - A normal single-player level (vol2) still loads all 48 enemies from its `.NME`.
+- **Results (2026-12-11).**
+  - Timed mode (time scale 20): 3 rounds ended, scores were recorded, health was restored and round 4 started.
+  - Survival (player destroyed every 6 s): the level rose, 5 lives were lost, and the game-over score was recorded and shown.
+  - Menu: level and mode choice, the highscores page and the saved config keys work.
+  - All 38 multiplayer levels load and spawn enemies. nightship crashed in the water loader and was fixed; accworld, probeworld and pyramid spawned nothing until the open-level rule was added.
+  - The monitor chosen with `-Monitor 3` was saved on quit and used at the next start.
