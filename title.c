@@ -1110,6 +1110,7 @@ char EternityModeText[ 64 ];
 void SelectEternityMode( MENUITEM *Item );
 void InitEternityScores( MENU *Menu );
 extern MENU MENU_NEW_EternityScores;
+extern MENU MENU_NEW_EternityEnemies;
 
 MENU	MENU_NEW_StartEternity = {
 	"", InitEternityGame, NULL, NULL, TITLE_TIMER_NormalPanToRightVDU,
@@ -1133,7 +1134,11 @@ MENU	MENU_NEW_StartEternity = {
 			"", FONT_Small, TEXTFLAG_ForceFit | TEXTFLAG_CheckForRefresh,
 			(void *)EternityMenuText, NULL, NULL, DrawFlatMenuName, { NULL }, 0, 0 } ,
 
-		{ 0, 146, 200, 146, 0,
+		{ 0, 137, 200, 137, 0,
+			"enemies", FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
+			NULL, &MENU_NEW_EternityEnemies, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 } ,
+
+		{ 0, 147, 200, 147, 0,
 			"highscores", FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
 			NULL, &MENU_NEW_EternityScores, MenuChange, DrawFlatMenuItem, { NULL }, 0, 0 } ,
 
@@ -1162,6 +1167,35 @@ MENU	MENU_NEW_EternityScores = {
 		ETERNITY_SCORE_ROW( 4 ), ETERNITY_SCORE_ROW( 5 ), ETERNITY_SCORE_ROW( 6 ), ETERNITY_SCORE_ROW( 7 ),
 		ETERNITY_SCORE_ROW( 8 ), ETERNITY_SCORE_ROW( 9 ),
 		{ 0, 140, 200, 140, 0, "back", FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
+			NULL, NULL, MenuItemBack, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
+	}
+};
+
+// enemy chances: one number slider ( 0..ETERNITY_MAX_WEIGHT ) per enemy type of the Eternity pool
+char	EternityWeightText[ ETERNITY_POOL_TYPES ][ 48 ];
+SLIDER	EternityWeightSlider[ ETERNITY_POOL_TYPES ];
+void InitEternityEnemies( MENU *Menu );
+void ExitEternityEnemies( MENU *Menu );
+void SelectEternityDefaultWeights( MENUITEM *Item );
+
+#define ETERNITY_WEIGHT_ROW( N ) \
+		{ 10, 16 + ( N ) * 7, 130, 16 + ( N ) * 7, SLIDER_Value, EternityWeightText[ N ], FONT_Small, \
+			TEXTFLAG_AutoSelect | TEXTFLAG_CentreY, &EternityWeightSlider[ N ], NULL, SelectSlider, DrawFlatMenuSlider, { NULL }, 0, 0 }
+
+MENU	MENU_NEW_EternityEnemies = {
+	"", InitEternityEnemies, ExitEternityEnemies, NULL, 0,
+	{
+		{  0,  0, 200, 10, 0, "enemy chances  ( 0 = never )", FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
+			NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
+		ETERNITY_WEIGHT_ROW( 0 ), ETERNITY_WEIGHT_ROW( 1 ), ETERNITY_WEIGHT_ROW( 2 ), ETERNITY_WEIGHT_ROW( 3 ),
+		ETERNITY_WEIGHT_ROW( 4 ), ETERNITY_WEIGHT_ROW( 5 ), ETERNITY_WEIGHT_ROW( 6 ), ETERNITY_WEIGHT_ROW( 7 ),
+		ETERNITY_WEIGHT_ROW( 8 ), ETERNITY_WEIGHT_ROW( 9 ), ETERNITY_WEIGHT_ROW( 10 ), ETERNITY_WEIGHT_ROW( 11 ),
+		ETERNITY_WEIGHT_ROW( 12 ), ETERNITY_WEIGHT_ROW( 13 ), ETERNITY_WEIGHT_ROW( 14 ), ETERNITY_WEIGHT_ROW( 15 ),
+		ETERNITY_WEIGHT_ROW( 16 ),
+		{ 0, 138, 200, 138, 0, "default chances", FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
+			NULL, NULL, SelectEternityDefaultWeights, DrawFlatMenuItem, { NULL }, 0, 0 },
+		{ 0, 148, 200, 148, 0, "back", FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
 			NULL, NULL, MenuItemBack, DrawFlatMenuItem, { NULL }, 0, 0 },
 		{ -1, -1, 0, 0, 0, "", 0, 0,  NULL, NULL, NULL, NULL, { NULL }, 0, 0 }
 	}
@@ -3514,7 +3548,7 @@ int MAXSLIDERINFOLENGTH = 32;
 /**********************
 new slider globals
 ***********************/
-#define MAXSLIDERSPERMENU 8
+#define MAXSLIDERSPERMENU 24		// Eternity enemy chances: one slider per enemy type
 #define NUMPOLYSPERSLIDER 1
 #define SLIDERSPEED 1.0F
 #define SLIDER_RefreshNeeded true
@@ -8398,6 +8432,7 @@ void SelectQuit( MENUITEM *Item )
 	(void) Item;
 	if(IsHost && tracker_enabled)
 		send_tracker_finished( tracker_server, tracker_port );
+	EternityGameLeft();		// quit to desktop during an Eternity levels game
 	SetGamePrefs();
 	MyGameStatus = STATUS_QuittingFromTitles;
 	MenuAbort();
@@ -8724,20 +8759,63 @@ void InitEternityScores( MENU *Menu )
 {
 	ETERNITY_HISCORE	Table[ ETERNITY_MAX_HISCORES ];
 	int					n, i;
+	const char *		Level;
 
 	(void) Menu;
 	memset( Table, 0, sizeof( Table ) );
-	n = EternityLoadHiScores( EternitySubMode, Table );
-	snprintf( EternityScoreTitle, sizeof( EternityScoreTitle ), "highscores: %s", EternityModeName( EternitySubMode ) );
+	// the table of the level and mode chosen on the Eternity screen
+	Level = ( ( LevelList.selected_item >= 0 ) && ( LevelList.selected_item < NumLevels ) ) ? ShortLevelNames[ LevelList.selected_item ] : "?";
+	n = EternityLoadHiScores( EternitySubMode, Level, Table );
+	snprintf( EternityScoreTitle, sizeof( EternityScoreTitle ), "highscores: %s, %s", Level, EternityModeName( EternitySubMode ) );
 	for( i = 0; i < ETERNITY_SCORE_ROWS; i++ )
 	{
 		if( i < n )
-			snprintf( EternityScoreText[ i ], sizeof( EternityScoreText[ i ] ), "%2d. %-.16s  %d  ( level %d, %s )",
-					  i + 1, Table[ i ].Name, Table[ i ].Score, Table[ i ].Wave, Table[ i ].Level );
+			snprintf( EternityScoreText[ i ], sizeof( EternityScoreText[ i ] ), "%2d. %-.16s  %d  ( %s %d )",
+					  i + 1, Table[ i ].Name, Table[ i ].Score, ( EternitySubMode == ETERNITY_MODE_LEVELS ) ? "level" : "wave", Table[ i ].Wave );
 		else if( !i && !n )
 			snprintf( EternityScoreText[ i ], sizeof( EternityScoreText[ i ] ), "no highscores yet" );
 		else
 			EternityScoreText[ i ][ 0 ] = 0;
+	}
+}
+
+void InitEternityEnemies( MENU *Menu )
+{
+	int i;
+
+	(void) Menu;
+	EternityLoadWeights();
+	for( i = 0; i < ETERNITY_POOL_TYPES; i++ )
+	{
+		EternityWeightLabel( i, EternityWeightText[ i ], sizeof( EternityWeightText[ i ] ) );
+		EternityWeightSlider[ i ].min = 0;
+		EternityWeightSlider[ i ].max = ETERNITY_MAX_WEIGHT;
+		EternityWeightSlider[ i ].step = 1;
+		EternityWeightSlider[ i ].value = EternityGetWeight( i );
+	}
+}
+
+// leaving the page: the chances are used from now on and saved in the config
+void ExitEternityEnemies( MENU *Menu )
+{
+	int i;
+
+	(void) Menu;
+	for( i = 0; i < ETERNITY_POOL_TYPES; i++ )
+		EternitySetWeight( i, EternityWeightSlider[ i ].value );
+	EternitySaveWeights();
+	DebugPrintf( "Eternity: enemy chances saved\n" );
+}
+
+void SelectEternityDefaultWeights( MENUITEM *Item )
+{
+	int i;
+
+	(void) Item;
+	for( i = 0; i < ETERNITY_POOL_TYPES; i++ )
+	{
+		EternityWeightSlider[ i ].value = EternityDefaultWeight( i );
+		EternityWeightSlider[ i ].redraw_req = true;
 	}
 }
 
@@ -8768,6 +8846,7 @@ void SelectQuitCurrentGame( MENUITEM *Item )
 	}
 	if(IsHost && tracker_enabled)
 		send_tracker_finished( tracker_server, tracker_port );
+	EternityGameLeft();		// levels mode: the score of the game goes to the highscores
 	MyGameStatus = STATUS_QuitCurrentGame;
 }
 
@@ -17412,7 +17491,12 @@ void MenuProcess()
 
 			case MENUSTATE_Slider2:
 				if ( !ProcessSlider2( Key ) )
+				{
 					MenuState = MENUSTATE_Select;
+					// cursor moved to another auto-select slider: active at once,
+					// otherwise the next left / right only selects it
+					MenuItemSelect( CurrentMenuItem );
+				}
 				break;
 
 

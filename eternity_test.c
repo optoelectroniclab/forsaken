@@ -121,7 +121,7 @@ void ProcessEternityTour( void )
 		if( DieTimer >= (float) EternityTourDieSecs * 60.0F )
 		{
 			DieTimer = 0.0F;
-			DebugPrintf( "EternityTour: destroying the player, lives %d, score %d\n", Lives, EternityScore );
+			DebugPrintf( "EternityTour: destroying the player, score %d\n", EternityScore );
 			Ships[ WhoIAm ].Damage = 1024.0F;
 			Ships[ WhoIAm ].ShipThatLastHitMe = MAX_PLAYERS;
 			if( DoDamage( OVERRIDE_INVUL ) == 1 )

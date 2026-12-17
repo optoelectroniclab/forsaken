@@ -251,7 +251,7 @@ static bool ParseCommandLine(char* lpCmdLine)
 			QuickStart = QUICKSTART_Eternity;
 		}
 
-		// Eternity sub-mode: 1 = 10 minute rounds, 2 = survival
+		// Eternity sub-mode: 1 = 5 minute rounds, 2 = levels
 		else if ( !strcasecmp( option, "EternityMode" ) )
 		{
 			option = strtok( NULL, " " );
@@ -281,6 +281,14 @@ static bool ParseCommandLine(char* lpCmdLine)
 			option = strtok( NULL, " " );
 			if( !option ) break;
 			EternityCmdTimeScale = atoi( option );
+		}
+
+		// Eternity tests: start at this wave / level
+		else if ( !strcasecmp( option, "EternityWave" ) )
+		{
+			option = strtok( NULL, " " );
+			if( !option ) break;
+			EternityCmdWave = atoi( option );
 		}
 
 		// tour without god mode: the player is destroyed every n seconds
@@ -423,6 +431,7 @@ extern void ReleaseScene(void);
 
 bool QuitRequested = false;
 extern void SetGamePrefs( void );
+extern BYTE MyGameStatus;
 void CleanUpAndPostQuit(void)
 {
 	int monitor;
@@ -430,6 +439,10 @@ void CleanUpAndPostQuit(void)
 	// check if this function was ran already
     if (QuitRequested)
 		return;
+
+	// Eternity levels mode: the score of a running game goes to the highscores
+	if( MyGameStatus == STATUS_SinglePlayer )
+		EternityGameLeft();
 
 	// start on the monitor the game was quit on next time
 	monitor = display_current();

@@ -3,9 +3,11 @@
 
 	- a single-player game ( STATUS_SinglePlayer ) on a multiplayer level
 	  chosen in the menu ( default ETERNITY_LEVEL );
-	- sub-modes: 10 minute rounds with a highscore table after each round,
-	  or survival until all lives are lost with the level rising every
-	  5 minutes; enemies give points by their strength;
+	- sub-modes: 5 minute rounds with a highscore table after each round,
+	  or levels: 5 minutes of fighting, then the remaining enemies must be
+	  destroyed and a biker defeated to reach the next level; lives are
+	  infinite; enemies give points by their strength and drop shield;
+	- one highscore table per sub-mode and level;
 	- multiplayer levels have no .NOD, so the AI node network is generated
 	  from start positions, pickup positions, portals and group centres;
 	- an area is a level group: when the player is in group G, G and the
@@ -13,8 +15,9 @@
 	  of the player's sight;
 	- enemies in far away areas are removed quietly ( no kill count, no
 	  pickups ), so the enemy slots never run out;
-	- the wave ( 1 + kills / ETERNITY_KILLS_PER_WAVE, survival: 1 + minutes / 5 )
-	  raises the number of enemies and unlocks tougher types.
+	- the wave ( rounds: 1 + kills / ETERNITY_KILLS_PER_WAVE, levels: the level )
+	  raises the number of enemies and unlocks tougher types; rounds mode
+	  has no bikers.
 ===================================================================*/
 #include <stdio.h>
 #include <string.h>
@@ -79,6 +82,8 @@ bool InitLevels( char * levels_list );
 #define	ETERNITY_TICK				( 30.0F )			// spawner runs every 0.5 s ( 60 Hz units )
 #define	ETERNITY_START_DELAY		( 3.0F * 60.0F )	// grace time after ( re )spawning
 #define	ETERNITY_DESPAWN_TIME		( 15.0F * 60.0F )	// time in a far away area before removal
+#define	ETERNITY_CLEAR_DESPAWN_SECS	60					// levels: same while the rest must be destroyed ( stuck enemies )
+#define	ETERNITY_BIKER_POINTS		1000				// levels: bonus per level for the biker
 #define	ETERNITY_MIN_SPAWN_DIST		( 16.0F * SHIP_RADIUS )
 #define	ETERNITY_MIN_ENEMY_DIST		( 3.0F * SHIP_RADIUS )
 #define	ETERNITY_OPEN_SPAWN_DIST	( 6.0F * SHIP_RADIUS )	// open levels: absolute minimum distance
@@ -106,20 +111,28 @@ int		EternityScore = 0;
 int		EternityCmdMode = 0;
 char	EternityCmdLevel[ 32 ] = "";
 int		EternityCmdTimeScale = 1;
+int		EternityCmdWave = 0;
 
 static	float	TickTimer;
 static	float	StartDelay;
 static	float	AreaCooldown[ MAXGROUPS ];
 static	float	FarTime[ MAXENEMIES ];
-static	int		LastLifeKills;
-
-static	float	GameTime;			// 60 Hz units since the start of the game ( survival ) or round ( timed )
+static	float	GameTime;			// 60 Hz units since the start of the round ( timed ) or level ( levels )
 static	int		RoundNum;			// timed: current round, 1..
-static	bool	GameOverDone;		// game over: score recorded
+static	int		Deaths;
+static	bool	WasAlive;
+static	bool	ScoreRecorded;		// levels: the score was recorded when the game was left
+
+// levels mode
+#define	PHASE_FIGHT		0			// enemies are spawned
+#define	PHASE_CLEAR		1			// time is up: destroy the remaining enemies
+#define	PHASE_BIKER		2			// defeat the biker for the next level
+static	int		LevelPhase;
+static	ENEMY *	Biker;				// the biker of PHASE_BIKER, NULL while not spawned
+static	bool	BikerAnnounced;		// message shown once per level, not when a far biker is brought back
 
 // highscore overlay
 static	float	OverlayTime;		// > 0: table is shown ( 60 Hz units )
-static	bool	OverlayGameOver;	// shown until the game is left
 static	int		OverlayMode;
 static	int		OverlayRank;		// row of the new entry, -1 none
 static	int		OverlayScore;
@@ -133,30 +146,101 @@ typedef struct
 {
 	u_int16_t	Type;
 	int			MinWave;
-	int			Weight;
+	int			Weight;			// default chance, the player's choice is in EternityWeight
+	bool		Biker;			// not in rounds mode; levels: also the end-of-level opponent
+	const char *	Name;		// settings menu and config key
 } ETERNITY_POOL;
 
 // flying and crawling AI only: turrets need wall mounts, bosses and leaders are left out
 static const ETERNITY_POOL EternityPool[] = {
-	{ ENEMY_Hunter,			1, 4 },
-	{ ENEMY_SnubBot,		1, 4 },
-	{ ENEMY_AirMoble,		1, 3 },
-	{ ENEMY_LazerBot,		1, 3 },
-	{ ENEMY_Swarm,			2, 3 },
-	{ ENEMY_Shade,			2, 2 },
-	{ ENEMY_Supressor,		3, 3 },
-	{ ENEMY_Legz,			3, 2 },
-	{ ENEMY_MineLayer,		4, 1 },
-	{ ENEMY_Mekton,			4, 2 },
-	{ ENEMY_Bike_Beard,		4, 1 },
-	{ ENEMY_Bike_LAJay,		4, 1 },
-	{ ENEMY_Bike_ExCop,		5, 1 },
-	{ ENEMY_Bike_Foetoid,	5, 1 },
-	{ ENEMY_GuardBot,		6, 1 },
-	{ ENEMY_Bike_HK5,		6, 1 },
-	{ ENEMY_Bike_Cerbero,	7, 1 },
+	{ ENEMY_Hunter,			1, 4, false, "hunter" },
+	{ ENEMY_SnubBot,		1, 4, false, "snubbot" },
+	{ ENEMY_AirMoble,		1, 3, false, "airmoble" },
+	{ ENEMY_LazerBot,		1, 3, false, "lazerbot" },
+	{ ENEMY_Swarm,			2, 3, false, "swarm" },
+	{ ENEMY_Shade,			2, 2, false, "shade" },
+	{ ENEMY_Supressor,		3, 3, false, "supressor" },
+	{ ENEMY_Legz,			3, 2, false, "legz" },
+	{ ENEMY_MineLayer,		4, 1, false, "minelayer" },
+	{ ENEMY_Mekton,			4, 2, false, "mekton" },
+	{ ENEMY_Bike_Beard,		4, 1, true, "beard" },
+	{ ENEMY_Bike_LAJay,		4, 1, true, "lajay" },
+	{ ENEMY_Bike_ExCop,		5, 1, true, "excop" },
+	{ ENEMY_Bike_Foetoid,	5, 1, true, "foetoid" },
+	{ ENEMY_GuardBot,		6, 1, false, "guardbot" },
+	{ ENEMY_Bike_HK5,		6, 1, true, "hk5" },
+	{ ENEMY_Bike_Cerbero,	7, 1, true, "cerbero" },
 };
 #define	ETERNITY_POOL_SIZE	( (int) ( sizeof( EternityPool ) / sizeof( EternityPool[ 0 ] ) ) )
+typedef char ETERNITY_POOL_SIZE_CHECK[ ( ETERNITY_POOL_SIZE == ETERNITY_POOL_TYPES ) ? 1 : -1 ];
+
+// chance of each pool type ( settings menu, config "EternityWeight_<name>" ), -1: not loaded yet
+static int EternityWeight[ ETERNITY_POOL_TYPES ] = { -1 };
+
+/*===================================================================
+	Enemy chances: one weight per pool type, 0..ETERNITY_MAX_WEIGHT
+===================================================================*/
+static void WeightKey( int i, char * Key, size_t Size )
+{
+	snprintf( Key, Size, "EternityWeight_%s", EternityPool[ i ].Name );
+}
+
+void EternityLoadWeights( void )
+{
+	int i, w;
+	char Key[ 64 ];
+
+	for( i = 0; i < ETERNITY_POOL_SIZE; i++ )
+	{
+		WeightKey( i, Key, sizeof( Key ) );
+		w = config_get_int( Key, EternityPool[ i ].Weight );
+		if( w < 0 ) w = 0;
+		if( w > ETERNITY_MAX_WEIGHT ) w = ETERNITY_MAX_WEIGHT;
+		EternityWeight[ i ] = w;
+	}
+}
+
+void EternitySaveWeights( void )
+{
+	int i;
+	char Key[ 64 ];
+
+	for( i = 0; i < ETERNITY_POOL_SIZE; i++ )
+	{
+		WeightKey( i, Key, sizeof( Key ) );
+		config_set_int( Key, EternityWeight[ i ] );
+	}
+	config_save();
+}
+
+int EternityGetWeight( int i )
+{
+	if( ( i < 0 ) || ( i >= ETERNITY_POOL_SIZE ) ) return 0;
+	if( EternityWeight[ 0 ] < 0 ) EternityLoadWeights();
+	return EternityWeight[ i ];
+}
+
+void EternitySetWeight( int i, int Weight )
+{
+	if( ( i < 0 ) || ( i >= ETERNITY_POOL_SIZE ) ) return;
+	if( EternityWeight[ 0 ] < 0 ) EternityLoadWeights();
+	if( Weight < 0 ) Weight = 0;
+	if( Weight > ETERNITY_MAX_WEIGHT ) Weight = ETERNITY_MAX_WEIGHT;
+	EternityWeight[ i ] = Weight;
+}
+
+int EternityDefaultWeight( int i )
+{
+	return ( ( i >= 0 ) && ( i < ETERNITY_POOL_SIZE ) ) ? EternityPool[ i ].Weight : 0;
+}
+
+// menu label: name, first wave, biker note
+void EternityWeightLabel( int i, char * Buf, size_t Size )
+{
+	if( ( i < 0 ) || ( i >= ETERNITY_POOL_SIZE ) ) { if( Size ) Buf[ 0 ] = 0; return; }
+	snprintf( Buf, Size, "%s%s - wave %d", EternityPool[ i ].Name, EternityPool[ i ].Biker ? " (biker)" : "",
+			  EternityPool[ i ].MinWave );
+}
 
 /*===================================================================
 	Procedure	:	Select the Eternity level and reset the game state
@@ -183,6 +267,7 @@ bool EternitySetupGame( void )
 	EternityMode = false;
 	if( !InitLevels( MULTIPLAYER_LEVELS ) || ( NumLevels <= 0 ) )
 		return false;
+	EternityLoadWeights();
 
 	// level: command line, last played, default, first multiplayer level
 	if( EternityCmdLevel[ 0 ] )
@@ -204,32 +289,40 @@ bool EternitySetupGame( void )
 
 	NewLevelNum = i;
 	LevelList.selected_item = i;
-	Lives = ETERNITY_START_LIVES;
+	Lives = 1;					// unused: lives are infinite
 	EternityMode = true;
 	EternityKills = 0;
 	EternityWave = 1;
+	if( EternityCmdWave > 1 )
+	{
+		EternityWave = EternityCmdWave;
+		if( EternitySubMode == ETERNITY_MODE_TIMED )
+			EternityKills = ( EternityWave - 1 ) * ETERNITY_KILLS_PER_WAVE;
+	}
 	EternityScore = 0;
-	LastLifeKills = 0;
 	GameTime = 0.0F;
 	RoundNum = 1;
-	GameOverDone = false;
+	Deaths = 0;
+	WasAlive = false;
+	ScoreRecorded = false;
+	LevelPhase = PHASE_FIGHT;
+	Biker = NULL;
 	OverlayTime = 0.0F;
-	OverlayGameOver = false;
 	return true;
 }
 
 const char * EternityModeName( int Mode )
 {
-	return ( Mode == ETERNITY_MODE_SURVIVAL ) ? "survival" : "10 minute rounds";
+	return ( Mode == ETERNITY_MODE_LEVELS ) ? "levels" : "5 minute rounds";
 }
 
 const char * EternityLevelDescription( void )
 {
-	if( EternitySubMode == ETERNITY_MODE_SURVIVAL )
-		return "Survive as long as you can. Every 5 minutes the level rises and tougher enemies appear. "
-			   "The game is over when all lives are lost.";
-	return "Score as many points as you can in 10 minutes. After each round the highscores are shown, "
-		   "your health is restored and the next round starts at once.";
+	if( EternitySubMode == ETERNITY_MODE_LEVELS )
+		return "Fight for 5 minutes, then destroy the remaining enemies and defeat a biker to reach the next level. "
+			   "Lives are infinite. Your score is recorded when you leave the game.";
+	return "Score as many points as you can in 5 minutes. After each round the highscores are shown, "
+		   "your health is restored and the next round starts at once. Lives are infinite.";
 }
 
 void EternityNextSubMode( void )
@@ -261,10 +354,26 @@ int EternityEnemyPoints( u_int16_t Type )
 }
 
 /*===================================================================
-	Highscores: one table per sub-mode in ETERNITY_SCORES_FILE,
+	Highscores: one table per sub-mode and level in ETERNITY_SCORES_FILE,
 	one line per entry: <mode> <score> <wave> <level> <name>
 ===================================================================*/
-int EternityLoadHiScores( int Mode, ETERNITY_HISCORE * Table )
+static bool ParseHiScore( const char * Line, int * Mode, ETERNITY_HISCORE * e )
+{
+	int		Used = 0;
+	char *	p;
+
+	memset( e, 0, sizeof( *e ) );
+	if( sscanf( Line, "%d %d %d %31s %n", Mode, &e->Score, &e->Wave, e->Level, &Used ) < 4 ) return false;
+	if( Used <= 0 ) return false;
+	strncpy( e->Name, Line + Used, sizeof( e->Name ) - 1 );
+	for( p = e->Name; *p; p++ )
+	{
+		if( ( *p == '\r' ) || ( *p == '\n' ) ) { *p = 0; break; }
+	}
+	return true;
+}
+
+int EternityLoadHiScores( int Mode, const char * Level, ETERNITY_HISCORE * Table )
 {
 	FILE *	f;
 	char	Line[ 256 ];
@@ -275,17 +384,8 @@ int EternityLoadHiScores( int Mode, ETERNITY_HISCORE * Table )
 	if( !f ) return 0;
 	while( fgets( Line, sizeof( Line ), f ) )
 	{
-		char * p;
-		int Used = 0;
-
-		memset( &e, 0, sizeof( e ) );
-		if( sscanf( Line, "%d %d %d %31s %n", &m, &e.Score, &e.Wave, e.Level, &Used ) < 4 ) continue;
-		if( ( m != Mode ) || ( Used <= 0 ) ) continue;
-		strncpy( e.Name, Line + Used, sizeof( e.Name ) - 1 );
-		for( p = e.Name; *p; p++ )
-		{
-			if( ( *p == '\r' ) || ( *p == '\n' ) ) { *p = 0; break; }
-		}
+		if( !ParseHiScore( Line, &m, &e ) ) continue;
+		if( ( m != Mode ) || strcasecmp( e.Level, Level ) ) continue;
 		// keep sorted, highest first
 		for( i = n; ( i > 0 ) && ( Table[ i - 1 ].Score < e.Score ); i-- )
 		{
@@ -301,80 +401,112 @@ int EternityLoadHiScores( int Mode, ETERNITY_HISCORE * Table )
 	return n;
 }
 
-// insert Score into the table of the current sub-mode, returns the row or -1
-static int RecordScore( int Score )
+static const char * CurrentLevelName( void )
 {
-	ETERNITY_HISCORE	Tables[ ETERNITY_NUM_MODES + 1 ][ ETERNITY_MAX_HISCORES ];
-	int		Counts[ ETERNITY_NUM_MODES + 1 ];
-	int		m, i, Rank = -1;
+	if( ( LevelNum >= 0 ) && ( LevelNum < NumLevels ) ) return ShortLevelNames[ LevelNum ];
+	return "?";
+}
+
+// rewrite the score file: the lines of the other tables unchanged, then Table
+static void SaveHiScores( int Mode, const char * Level, ETERNITY_HISCORE * Table, int Count )
+{
 	FILE *	f;
+	char *	Old = NULL;
+	long	Size = 0;
+	char *	Line;
+	char *	Next;
+	int		m, j;
 	ETERNITY_HISCORE	e;
 
-	for( m = 1; m <= ETERNITY_NUM_MODES; m++ )
-		Counts[ m ] = EternityLoadHiScores( m, Tables[ m ] );
+	f = file_open( ETERNITY_SCORES_FILE, "rb" );
+	if( f )
+	{
+		fseek( f, 0, SEEK_END );
+		Size = ftell( f );
+		fseek( f, 0, SEEK_SET );
+		if( Size > 0 )
+		{
+			Old = (char *) malloc( (size_t) Size + 1 );
+			if( Old ) Old[ fread( Old, 1, (size_t) Size, f ) ] = 0;
+		}
+		fclose( f );
+	}
 
-	m = EternitySubMode;
+	f = file_open( ETERNITY_SCORES_FILE, "w" );
+	if( !f )
+	{
+		DebugPrintf( "Eternity: unable to write %s\n", ETERNITY_SCORES_FILE );
+		free( Old );
+		return;
+	}
+	for( Line = Old; Line && *Line; Line = Next )
+	{
+		Next = strchr( Line, '\n' );
+		if( Next ) *Next++ = 0;
+		if( !ParseHiScore( Line, &m, &e ) ) continue;
+		if( ( m == Mode ) && !strcasecmp( e.Level, Level ) ) continue;
+		fprintf( f, "%d %d %d %s %s\n", m, e.Score, e.Wave, e.Level, e.Name );
+	}
+	for( j = 0; j < Count; j++ )
+		fprintf( f, "%d %d %d %s %s\n", Mode, Table[ j ].Score, Table[ j ].Wave, Level, Table[ j ].Name );
+	fclose( f );
+	free( Old );
+}
+
+// insert Score into the table of the current sub-mode and level, returns the row or -1
+static int RecordScore( int Score )
+{
+	ETERNITY_HISCORE	Table[ ETERNITY_MAX_HISCORES ];
+	int		Count, i, j, n, Rank = -1;
+	int		m = EternitySubMode;
+	const char *	Level = CurrentLevelName();
+	ETERNITY_HISCORE	e;
+
+	memset( Table, 0, sizeof( Table ) );
+	Count = EternityLoadHiScores( m, Level, Table );
+
 	if( Score > 0 )
 	{
-		memset( &e, 0, sizeof( e ) );
-		e.Score = Score;
-		e.Wave = EternityWave;
-		if( ( LevelNum >= 0 ) && ( LevelNum < NumLevels ) )
-			strncpy( e.Level, ShortLevelNames[ LevelNum ], sizeof( e.Level ) - 1 );
-		else
-			strcpy( e.Level, "?" );
-		strncpy( e.Name, biker_name[ 0 ] ? biker_name : "player", sizeof( e.Name ) - 1 );
-
-		for( i = 0; i < Counts[ m ]; i++ )
+		for( i = 0; i < Count; i++ )
 		{
-			if( Score > Tables[ m ][ i ].Score ) break;
+			if( Score > Table[ i ].Score ) break;
 		}
 		if( i < ETERNITY_MAX_HISCORES )
 		{
-			int j;
-			int n = Counts[ m ] < ETERNITY_MAX_HISCORES ? Counts[ m ] + 1 : ETERNITY_MAX_HISCORES;
-			for( j = n - 1; j > i; j-- ) Tables[ m ][ j ] = Tables[ m ][ j - 1 ];
-			Tables[ m ][ i ] = e;
-			Counts[ m ] = n;
+			memset( &e, 0, sizeof( e ) );
+			e.Score = Score;
+			e.Wave = EternityWave;
+			strncpy( e.Level, Level, sizeof( e.Level ) - 1 );
+			strncpy( e.Name, biker_name[ 0 ] ? biker_name : "player", sizeof( e.Name ) - 1 );
+			n = ( Count < ETERNITY_MAX_HISCORES ) ? Count + 1 : ETERNITY_MAX_HISCORES;
+			for( j = n - 1; j > i; j-- ) Table[ j ] = Table[ j - 1 ];
+			Table[ i ] = e;
+			Count = n;
 			Rank = i;
-
-			f = file_open( ETERNITY_SCORES_FILE, "w" );
-			if( f )
-			{
-				int k;
-				for( k = 1; k <= ETERNITY_NUM_MODES; k++ )
-				{
-					for( j = 0; j < Counts[ k ]; j++ )
-						fprintf( f, "%d %d %d %s %s\n", k, Tables[ k ][ j ].Score, Tables[ k ][ j ].Wave,
-								 Tables[ k ][ j ].Level, Tables[ k ][ j ].Name );
-				}
-				fclose( f );
-			}
-			else
-				DebugPrintf( "Eternity: unable to write %s\n", ETERNITY_SCORES_FILE );
+			SaveHiScores( m, Level, Table, Count );
 		}
 	}
 
-	// the overlay shows the table of this sub-mode
+	// the overlay shows this table
 	OverlayMode = m;
-	OverlayCount = Counts[ m ];
-	memcpy( OverlayTable, Tables[ m ], sizeof( OverlayTable ) );
+	OverlayCount = Count;
+	memcpy( OverlayTable, Table, sizeof( OverlayTable ) );
 	OverlayRank = Rank;
 	OverlayScore = Score;
 	OverlayRound = RoundNum;
 
-	DebugPrintf( "Eternity: %s score %d ( round %d, wave %d ) -> %s\n", EternityModeName( m ), Score, RoundNum,
+	DebugPrintf( "Eternity: %s on %s score %d ( round %d, wave %d ) -> %s\n", EternityModeName( m ), Level, Score, RoundNum,
 		EternityWave, ( Rank >= 0 ) ? "highscore" : "no highscore" );
 	if( Rank >= 0 )
 	{
-		DebugPrintf( "Eternity: new highscore, rank %d of %d\n", Rank + 1, Counts[ m ] );
+		DebugPrintf( "Eternity: new highscore, rank %d of %d\n", Rank + 1, Count );
 		PlaySfx( SFX_BIKER_VP, 1.0F );	// acknowledging speech of the player's biker
 	}
 	return Rank;
 }
 
 /*===================================================================
-	Timers: round end ( timed ) and level rise ( survival )
+	Timers: round end ( timed ) and level time ( levels )
 ===================================================================*/
 static float SecondsScaled( int Seconds )
 {
@@ -382,12 +514,18 @@ static float SecondsScaled( int Seconds )
 	return (float) Seconds * 60.0F / (float) Scale;
 }
 
-static void EndRound( OBJECT * Player )
+static void RestoreHealth( OBJECT * Player )
 {
 	GLOBALSHIP * Ship = &Ships[ WhoIAm ];
 
+	if( Player->Mode != NORMAL_MODE ) return;
+	if( Ship->Object.Shield < Start_Shield ) Ship->Object.Shield = Start_Shield;
+	if( Ship->Object.Hull < Start_Hull ) Ship->Object.Hull = Start_Hull;
+}
+
+static void EndRound( OBJECT * Player )
+{
 	RecordScore( EternityScore );
-	OverlayGameOver = false;
 	OverlayTime = ETERNITY_OVERLAY_TIME;
 	AddColourMessageToQue( SystemMessageColour, "ROUND %d OVER - SCORE %d", RoundNum, EternityScore );
 
@@ -395,52 +533,64 @@ static void EndRound( OBJECT * Player )
 	RoundNum++;
 	EternityScore = 0;
 	GameTime = 0.0F;
-	if( Player->Mode == NORMAL_MODE )
-	{
-		if( Ship->Object.Shield < Start_Shield ) Ship->Object.Shield = Start_Shield;
-		if( Ship->Object.Hull < Start_Hull ) Ship->Object.Hull = Start_Hull;
-	}
-	DebugPrintf( "Eternity: round %d started, shield %.0f hull %.0f\n", RoundNum, Ship->Object.Shield, Ship->Object.Hull );
+	RestoreHealth( Player );
+	DebugPrintf( "Eternity: round %d started, shield %.0f hull %.0f\n", RoundNum, Ships[ WhoIAm ].Object.Shield, Ships[ WhoIAm ].Object.Hull );
 }
 
 static void UpdateTimers( OBJECT * Player )
 {
-	int Wave;
-
-	if( Player->Mode == GAMEOVER_MODE )
-	{
-		if( !GameOverDone )
-		{
-			GameOverDone = true;
-			RecordScore( EternityScore );
-			OverlayGameOver = true;
-			OverlayTime = ETERNITY_OVERLAY_TIME;
-		}
-		return;
-	}
+	int i;
 
 	if( OverlayTime > 0.0F ) OverlayTime -= framelag;
 
-	GameTime += framelag;
 	if( EternitySubMode == ETERNITY_MODE_TIMED )
 	{
+		GameTime += framelag;
 		if( GameTime >= SecondsScaled( ETERNITY_ROUND_SECONDS ) )
 			EndRound( Player );
+		return;
 	}
-	else
-	{
-		Wave = 1 + (int) ( GameTime / SecondsScaled( ETERNITY_LEVEL_SECONDS ) );
-		if( Wave > EternityWave )
-		{
-			EternityWave = Wave;
-			AddColourMessageToQue( SystemMessageColour, "ETERNITY LEVEL %d", EternityWave );
-			DebugPrintf( "Eternity: survival level %d\n", EternityWave );
-		}
-	}
+
+	// levels: the time runs only while fighting
+	if( LevelPhase != PHASE_FIGHT ) return;
+	GameTime += framelag;
+	if( GameTime < SecondsScaled( ETERNITY_LEVEL_SECONDS ) ) return;
+
+	LevelPhase = PHASE_CLEAR;
+	for( i = 0; i < MAXENEMIES; i++ ) FarTime[ i ] = 0.0F;
+	AddColourMessageToQue( SystemMessageColour, "TIME UP - DESTROY THE REMAINING %d ENEMIES", EternityNumEnemies() );
+	DebugPrintf( "Eternity: level %d time up, %d enemies remaining\n", EternityWave, EternityNumEnemies() );
+}
+
+static void NextLevel( void )
+{
+	int i;
+
+	EternityScore += ETERNITY_BIKER_POINTS * EternityWave;
+	AddColourMessageToQue( SystemMessageColour, "LEVEL %d COMPLETE - BONUS %d", EternityWave, ETERNITY_BIKER_POINTS * EternityWave );
+	DebugPrintf( "Eternity: level %d complete, score %d\n", EternityWave, EternityScore );
+	EternityWave++;
+	LevelPhase = PHASE_FIGHT;
+	Biker = NULL;
+	GameTime = 0.0F;
+	for( i = 0; i < MAXGROUPS; i++ ) AreaCooldown[ i ] = 0.0F;
+	StartDelay = ETERNITY_START_DELAY;
+	AddColourMessageToQue( SystemMessageColour, "ETERNITY LEVEL %d", EternityWave );
 }
 
 /*===================================================================
-	HUD lines below the lives
+	Procedure	:	The game is left ( quit to the menu or the program ):
+				:	levels mode records the score of the game
+===================================================================*/
+void EternityGameLeft( void )
+{
+	if( !EternityMode || ( EternitySubMode != ETERNITY_MODE_LEVELS ) || ScoreRecorded ) return;
+	ScoreRecorded = true;
+	RecordScore( EternityScore );
+}
+
+/*===================================================================
+	HUD lines at the top left
 ===================================================================*/
 void EternityDrawHUD( void )
 {
@@ -448,6 +598,10 @@ void EternityDrawHUD( void )
 	int		Secs;
 
 	if( !EternityMode ) return;
+
+	Print4x5Text( "DEATHS", 8, FontHeight, 2 );
+	snprintf( Buf, sizeof( Buf ), "%d", Deaths );
+	Print4x5Text( Buf, 8 + ( 8 * FontWidth ), FontHeight, 1 );
 
 	Print4x5Text( "SCORE", 8, FontHeight * 2, 2 );
 	snprintf( Buf, sizeof( Buf ), "%d", EternityScore );
@@ -460,37 +614,40 @@ void EternityDrawHUD( void )
 		Print4x5Text( "TIME", 8, FontHeight * 3, 2 );
 		snprintf( Buf, sizeof( Buf ), "%d:%02d  ROUND %d", Secs / 60, Secs % 60, RoundNum );
 	}
-	else
+	else if( LevelPhase == PHASE_FIGHT )
 	{
-		Secs = (int) ( GameTime / 60.0F );
+		Secs = (int) ( ( SecondsScaled( ETERNITY_LEVEL_SECONDS ) - GameTime ) / 60.0F + 0.999F );
+		if( Secs < 0 ) Secs = 0;
 		Print4x5Text( "TIME", 8, FontHeight * 3, 2 );
 		snprintf( Buf, sizeof( Buf ), "%d:%02d  LEVEL %d", Secs / 60, Secs % 60, EternityWave );
+	}
+	else if( LevelPhase == PHASE_CLEAR )
+	{
+		Print4x5Text( "LEFT", 8, FontHeight * 3, 2 );
+		snprintf( Buf, sizeof( Buf ), "%d ENEMIES  LEVEL %d", EternityNumEnemies(), EternityWave );
+	}
+	else
+	{
+		Print4x5Text( "BIKER", 8, FontHeight * 3, 2 );
+		snprintf( Buf, sizeof( Buf ), "%s  LEVEL %d", Biker ? "DEFEAT HIM" : "COMING", EternityWave );
 	}
 	Print4x5Text( Buf, 8 + ( 8 * FontWidth ), FontHeight * 3, 1 );
 }
 
 /*===================================================================
-	Highscore table overlay ( in-game menu font and colour )
+	Highscore table overlay after a round ( in-game menu font and colour )
 ===================================================================*/
 void EternityDrawOverlay( void )
 {
 	char	Buf[ 96 ];
 	int		y, i, Col, Line;
 
-	if( !EternityMode ) return;
-	if( !OverlayGameOver && ( OverlayTime <= 0.0F ) ) return;
-	if( OverlayGameOver && ( Ships[ WhoIAm ].Object.Mode != GAMEOVER_MODE ) ) return;
+	if( !EternityMode || ( OverlayTime <= 0.0F ) ) return;
 
 	Line = FontHeight + 2;
-	if( OverlayGameOver )
-		y = ( render_info.window_size.cy >> 1 );					// below "Game Over"
-	else
-		y = ( render_info.window_size.cy >> 1 ) - ( Line * 8 );
+	y = ( render_info.window_size.cy >> 1 ) - ( Line * 8 );
 
-	if( OverlayGameOver )
-		snprintf( Buf, sizeof( Buf ), "ETERNITY %s - FINAL SCORE %d", EternityModeName( OverlayMode ), OverlayScore );
-	else
-		snprintf( Buf, sizeof( Buf ), "ETERNITY - ROUND %d OVER - SCORE %d", OverlayRound, OverlayScore );
+	snprintf( Buf, sizeof( Buf ), "ETERNITY %s - ROUND %d OVER - SCORE %d", CurrentLevelName(), OverlayRound, OverlayScore );
 	CenterPrint4x5Text( Buf, y, InGameMenuColour );
 	y += Line;
 
@@ -501,7 +658,7 @@ void EternityDrawOverlay( void )
 	}
 	y += Line * 2;
 
-	snprintf( Buf, sizeof( Buf ), "%-3s %-16s %7s %5s  %-10s", "", "NAME", "SCORE", "LEVEL", "MAP" );
+	snprintf( Buf, sizeof( Buf ), "%-3s %-16s %7s %5s", "", "NAME", "SCORE", "WAVE" );
 	CenterPrint4x5Text( Buf, y, InGameMenuColour );
 	y += Line;
 
@@ -514,8 +671,8 @@ void EternityDrawOverlay( void )
 	{
 		char Num[ 8 ];
 		snprintf( Num, sizeof( Num ), "%d.", i + 1 );
-		snprintf( Buf, sizeof( Buf ), "%-3s %-16.16s %7d %5d  %-10.10s", Num, OverlayTable[ i ].Name,
-				  OverlayTable[ i ].Score, OverlayTable[ i ].Wave, OverlayTable[ i ].Level );
+		snprintf( Buf, sizeof( Buf ), "%-3s %-16.16s %7d %5d", Num, OverlayTable[ i ].Name,
+				  OverlayTable[ i ].Score, OverlayTable[ i ].Wave );
 		Col = ( i == OverlayRank ) ? 1 : InGameMenuColour;
 		CenterPrint4x5Text( Buf, y, Col );
 		y += Line;
@@ -538,8 +695,9 @@ bool EternityPreLoadEnemies( int16_t * NextModel )
 			Msg( "Eternity: unable to preload enemy type %d\n", EternityPool[ i ].Type );
 			return false;
 		}
-		DebugPrintf( "Eternity: %s from wave %d, shield %d, %d points\n", EnemyTypes[ EternityPool[ i ].Type ].ModelFilename,
-			EternityPool[ i ].MinWave, EnemyTypes[ EternityPool[ i ].Type ].Shield, EternityEnemyPoints( EternityPool[ i ].Type ) );
+		DebugPrintf( "Eternity: %s from wave %d, shield %d, %d points, chance %d\n", EnemyTypes[ EternityPool[ i ].Type ].ModelFilename,
+			EternityPool[ i ].MinWave, EnemyTypes[ EternityPool[ i ].Type ].Shield, EternityEnemyPoints( EternityPool[ i ].Type ),
+			EternityGetWeight( i ) );
 	}
 	NumInitEnemies = 0;
 	return true;
@@ -731,28 +889,26 @@ void EternityEnemyKilled( ENEMY * Enemy )
 	int Wave;
 
 	if( !EternityMode || EternityQuietKill ) return;
-	if( Ships[ WhoIAm ].Object.Mode == GAMEOVER_MODE ) return;
 
 	EternityKills++;
 	if( Enemy )
 		EternityScore += EternityEnemyPoints( Enemy->Type );
 
-	// survival: the level rises with time ( UpdateTimers ), timed: with kills
-	Wave = 1 + ( EternityKills / ETERNITY_KILLS_PER_WAVE );
-	if( ( EternitySubMode == ETERNITY_MODE_TIMED ) && ( Wave > EternityWave ) )
+	if( EternitySubMode == ETERNITY_MODE_TIMED )
 	{
-		EternityWave = Wave;
-		AddColourMessageToQue( SystemMessageColour, "ETERNITY WAVE %d", EternityWave );
-	}
-	if( ( EternityKills - LastLifeKills ) >= ETERNITY_KILLS_PER_LIFE )
-	{
-		LastLifeKills = EternityKills;
-		if( Lives < ETERNITY_MAX_LIVES )
+		// rounds: the wave rises with kills
+		Wave = 1 + ( EternityKills / ETERNITY_KILLS_PER_WAVE );
+		if( Wave > EternityWave )
 		{
-			Lives++;
-			AddColourMessageToQue( SystemMessageColour, "EXTRA LIFE" );
+			EternityWave = Wave;
+			AddColourMessageToQue( SystemMessageColour, "ETERNITY WAVE %d", EternityWave );
 		}
+		return;
 	}
+
+	// levels: the biker was defeated
+	if( ( LevelPhase == PHASE_BIKER ) && Enemy && ( Enemy == Biker ) )
+		NextLevel();
 }
 
 int EternityNumEnemies( void )
@@ -777,19 +933,51 @@ static bool GroupIsNear( u_int16_t Group, u_int16_t PlayerGroup )
 
 static u_int16_t ChooseEnemyType( void )
 {
-	int i, Total = 0, r;
+	int		i, Total = 0, r, Pass;
+	bool	Bikers = ( EternitySubMode != ETERNITY_MODE_TIMED );
+	bool	Defaults = false;
 
-	for( i = 0; i < ETERNITY_POOL_SIZE; i++ )
-		if( EternityPool[ i ].MinWave <= EternityWave ) Total += EternityPool[ i ].Weight;
+	// the player's chances; if all types unlocked so far are set to 0, the default chances
+	for( Pass = 0; Pass < 2; Pass++ )
+	{
+		Defaults = ( Pass == 1 );
+		Total = 0;
+		for( i = 0; i < ETERNITY_POOL_SIZE; i++ )
+		{
+			if( ( EternityPool[ i ].MinWave <= EternityWave ) && ( Bikers || !EternityPool[ i ].Biker ) )
+				Total += Defaults ? EternityPool[ i ].Weight : EternityGetWeight( i );
+		}
+		if( Total > 0 ) break;
+	}
+	if( Total <= 0 ) return EternityPool[ 0 ].Type;
 
 	r = Random_Range( (u_int16_t) Total );
 	for( i = 0; i < ETERNITY_POOL_SIZE; i++ )
 	{
+		int w;
 		if( EternityPool[ i ].MinWave > EternityWave ) continue;
-		if( r < EternityPool[ i ].Weight ) return EternityPool[ i ].Type;
-		r -= EternityPool[ i ].Weight;
+		if( !Bikers && EternityPool[ i ].Biker ) continue;
+		w = Defaults ? EternityPool[ i ].Weight : EternityGetWeight( i );
+		if( r < w ) return EternityPool[ i ].Type;
+		r -= w;
 	}
 	return EternityPool[ 0 ].Type;
+}
+
+// levels: the end-of-level biker, a tougher one every level
+static u_int16_t ChooseBikerType( void )
+{
+	u_int16_t	Bikers[ ETERNITY_POOL_SIZE ];
+	int			i, n = 0;
+
+	for( i = 0; i < ETERNITY_POOL_SIZE; i++ )
+	{
+		if( EternityPool[ i ].Biker ) Bikers[ n++ ] = EternityPool[ i ].Type;
+	}
+	if( !n ) return EternityPool[ 0 ].Type;
+	i = EternityWave - 1;
+	if( i >= n ) i = n - 1;
+	return Bikers[ i ];
 }
 
 static bool TooCloseToEnemy( VECTOR * Pos )
@@ -842,10 +1030,9 @@ static NODE * ChooseSpawnNode( u_int16_t Group, VECTOR * PlayerPos, u_int16_t Pl
 	return Open[ Random_Range( (u_int16_t) n ) ];
 }
 
-static ENEMY * SpawnEnemy( NODE * Node, VECTOR * PlayerPos )
+static ENEMY * SpawnEnemy( NODE * Node, VECTOR * PlayerPos, u_int16_t Type )
 {
 	VECTOR		Dir, Up = { 0.0F, 1.0F, 0.0F };
-	u_int16_t	Type;
 	bool		Failed = false;
 	ENEMY	*	Enemy;
 
@@ -855,11 +1042,11 @@ static ENEMY * SpawnEnemy( NODE * Node, VECTOR * PlayerPos )
 	if( VectorLength( &Dir ) < 1.0F ) { Dir.x = 0.0F; Dir.z = 1.0F; }
 	NormaliseVector( &Dir );
 
-	Type = ChooseEnemyType();
 	if( EnemyTypes[ Type ].ModelNumber == -1 ) return NULL;
 
+	// every enemy carries a shield pickup, dropped when it is destroyed
 	Enemy = CreateEnemyOfType( Type, ENEMY_GENTYPE_Initialised, &Node->Pos, &Dir, &Up, (u_int16_t) Node->Group,
-							   (u_int16_t) -1, 1, -1, -1, 0.0F, -1, &Failed );
+							   (u_int16_t) -1, 1, PICKUP_Shield, -1, 0.0F, -1, &Failed );
 	if( Enemy )
 	{
 		FarTime[ Enemy->Index ] = 0.0F;
@@ -873,6 +1060,11 @@ static void RemoveFarEnemies( u_int16_t PlayerGroup, float Elapsed )
 {
 	ENEMY * Enemy;
 	ENEMY * Next;
+	float	Limit = ETERNITY_DESPAWN_TIME;
+
+	// levels: the rest must be destroyed, only enemies stuck far away for long are removed
+	if( ( EternitySubMode == ETERNITY_MODE_LEVELS ) && ( LevelPhase != PHASE_FIGHT ) )
+		Limit = SecondsScaled( ETERNITY_CLEAR_DESPAWN_SECS );
 
 	for( Enemy = FirstEnemyUsed; Enemy; Enemy = Next )
 	{
@@ -883,12 +1075,40 @@ static void RemoveFarEnemies( u_int16_t PlayerGroup, float Elapsed )
 			continue;
 		}
 		FarTime[ Enemy->Index ] += Elapsed;
-		if( FarTime[ Enemy->Index ] >= ETERNITY_DESPAWN_TIME )
+		if( FarTime[ Enemy->Index ] >= Limit )
 		{
 			DebugPrintf( "Eternity: removed far %s in group %d\n", EnemyTypes[ Enemy->Type ].ModelFilename, Enemy->Object.Group );
+			if( Enemy == Biker ) Biker = NULL;		// spawned again near the player
 			EternityQuietKill = true;
 			KillUsedEnemy( Enemy );
 			EternityQuietKill = false;
+		}
+	}
+}
+
+// levels: bring the biker near the player
+static void SpawnBiker( OBJECT * Player, u_int16_t PlayerGroup, u_int16_t * Areas, int NumAreas )
+{
+	int			j, Start;
+	NODE	*	Node;
+	u_int16_t	g, Type = ChooseBikerType();
+
+	Start = Random_Range( (u_int16_t) NumAreas );
+	for( j = 0; j < NumAreas; j++ )
+	{
+		g = Areas[ ( Start + j ) % NumAreas ];
+		Node = ChooseSpawnNode( g, &Player->Pos, PlayerGroup );
+		if( !Node ) continue;
+		Biker = SpawnEnemy( Node, &Player->Pos, Type );
+		if( Biker )
+		{
+			// tougher every level
+			Biker->Object.Shield *= 1.0F + 0.5F * (float) ( EternityWave - 1 );
+			if( !BikerAnnounced )
+				AddColourMessageToQue( SystemMessageColour, "A BIKER IS COMING - DEFEAT HIM" );
+			BikerAnnounced = true;
+			DebugPrintf( "Eternity: level %d biker %s, shield %.0f\n", EternityWave, EnemyTypes[ Type ].ModelFilename, Biker->Object.Shield );
+			return;
 		}
 	}
 }
@@ -921,9 +1141,12 @@ void ProcessEternity( void )
 	UpdateTimers( Player );
 	if( Player->Mode != NORMAL_MODE )
 	{
+		if( WasAlive ) Deaths++;
+		WasAlive = false;
 		StartDelay = ETERNITY_START_DELAY;		// give the player time after respawning
 		return;
 	}
+	WasAlive = true;
 	if( StartDelay > 0.0F )
 	{
 		StartDelay -= framelag;
@@ -966,6 +1189,23 @@ void ProcessEternity( void )
 		if( Connected->group[ i ] != PlayerGroup ) Areas[ NumAreas++ ] = Connected->group[ i ];
 	}
 
+	if( EternitySubMode == ETERNITY_MODE_LEVELS )
+	{
+		if( ( LevelPhase == PHASE_CLEAR ) && !Total )
+		{
+			LevelPhase = PHASE_BIKER;
+			Biker = NULL;
+			BikerAnnounced = false;
+			DebugPrintf( "Eternity: level %d cleared, biker next\n", EternityWave );
+		}
+		if( LevelPhase == PHASE_BIKER )
+		{
+			if( !Biker ) SpawnBiker( Player, PlayerGroup, Areas, NumAreas );
+			return;
+		}
+		if( LevelPhase != PHASE_FIGHT ) return;		// no new enemies once the time is up
+	}
+
 	Spawned = 0;
 	Start = Random_Range( (u_int16_t) NumAreas );
 	for( j = 0; j < NumAreas; j++ )
@@ -978,7 +1218,7 @@ void ProcessEternity( void )
 		Node = ChooseSpawnNode( g, &Player->Pos, PlayerGroup );
 		if( !Node ) continue;
 
-		if( SpawnEnemy( Node, &Player->Pos ) )
+		if( SpawnEnemy( Node, &Player->Pos, ChooseEnemyType() ) )
 		{
 			Total++;
 			Spawned++;

@@ -662,9 +662,13 @@ void PrintScoreSort( void )
 	// single player
 	if( MyGameStatus == STATUS_SinglePlayer )
 	{
+		if( EternityMode )
+		{
+			EternityDrawHUD();		// infinite lives: deaths, score and time instead
+			return;
+		}
 		Print4x5Text( LIVES , 8 , FontHeight , 2 );
 		Printu_int16_t( (u_int16_t) Lives , 8+(8*FontWidth) , FontHeight , 1 );
-		EternityDrawHUD();
 		return;
 	}
 

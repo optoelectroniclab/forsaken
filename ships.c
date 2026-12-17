@@ -2471,8 +2471,8 @@ void ShipMode2( GLOBALSHIP * ShipPnt , BYTE i )
 		{
 			input_grab(true);
 
-			// single player
-			if( MyGameStatus == STATUS_SinglePlayer )
+			// single player ( Eternity: infinite lives )
+			if( ( MyGameStatus == STATUS_SinglePlayer ) && !EternityMode )
 			{
 				if( Lives == 0 )
 				{
