@@ -27,6 +27,7 @@
 #define ETERNITY_MAX_HISCORES	10
 #define ETERNITY_POOL_TYPES		17			// enemy types that can be spawned
 #define ETERNITY_MAX_WEIGHT		10			// chance of a type: 0 ( never ) .. 10
+#define ETERNITY_POWER_PODS		5			// power pods lying around in the level
 #define ETERNITY_SCORES_FILE	"configs\\eternity_scores.txt"
 
 typedef struct
@@ -65,6 +66,7 @@ const char * EternityModeName( int Mode );
 void EternityNextSubMode( void );
 void EternitySaveChoices( void );
 void EternityGameLeft( void );
+void EternityPlayerRespawned( void );
 
 // chance of each enemy type ( settings menu, saved in the config )
 void EternityLoadWeights( void );
@@ -72,6 +74,8 @@ void EternitySaveWeights( void );
 int EternityGetWeight( int i );
 void EternitySetWeight( int i, int Weight );
 int EternityDefaultWeight( int i );
+u_int16_t EternityPoolType( int i );
+const char * EternityPoolName( int i );
 void EternityWeightLabel( int i, char * Buf, size_t Size );
 
 // HUD and overlays ( drawn in game )
@@ -86,6 +90,9 @@ int EternityLoadHiScores( int Mode, const char * Level, ETERNITY_HISCORE * Table
 extern bool EternityTour;
 extern int EternityTourDieSecs;
 void ProcessEternityTour( void );
+// enemy pictures for the settings page ( -EternityShowcase )
+extern bool EternityShowcase;
+void ProcessEternityShowcase( void );
 #endif
 
 #endif	// ETERNITY_INCLUDED

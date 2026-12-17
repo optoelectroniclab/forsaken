@@ -2952,6 +2952,8 @@ void ProcessPickups( void )
 	}
 
 	WantedPowerPods = ( 2 + EnabledPlayers );
+	// Eternity: always ETERNITY_POWER_PODS lying around, whatever the player's power level
+	if( EternityMode ) WantedPowerPods = (int16_t) ( ETERNITY_POWER_PODS + NumPowerPodsGot );
 	if( IsHost ) NumPowerPods = ( WantedPowerPods - ( NumPickupType[ PICKUP_PowerPod ] + NumPowerPodsGot + NumPowerPods ) );
 	MaxPickupType[ PICKUP_PowerPod ] = WantedPowerPods;
 

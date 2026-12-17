@@ -3958,6 +3958,8 @@ void MainRoutines( void )
 #ifdef DEBUG_ON
     if( EternityTour )
       ProcessEternityTour();
+    if( EternityShowcase )
+      ProcessEternityShowcase();
 #endif
   }
   ProcessSpotFX();

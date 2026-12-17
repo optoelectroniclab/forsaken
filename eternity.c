@@ -42,6 +42,7 @@
 #include "title.h"
 #include "util.h"
 #include "oct2.h"
+#include "primary.h"
 #include "eternity.h"
 #include "render.h"
 #include "sfx.h"
@@ -74,6 +75,8 @@ extern	char			biker_name[];
 extern	float			Start_Shield;
 extern	float			Start_Hull;
 extern	render_info_t	render_info;
+extern	VECTOR			Forward;
+extern	int16_t			NumPickupType[ MAXPICKUPTYPES ];
 bool InitLevels( char * levels_list );
 
 /*===================================================================
@@ -84,6 +87,9 @@ bool InitLevels( char * levels_list );
 #define	ETERNITY_DESPAWN_TIME		( 15.0F * 60.0F )	// time in a far away area before removal
 #define	ETERNITY_CLEAR_DESPAWN_SECS	60					// levels: same while the rest must be destroyed ( stuck enemies )
 #define	ETERNITY_BIKER_POINTS		1000				// levels: bonus per level for the biker
+#define	ETERNITY_RESPAWN_POD_DIST	( 3.0F * SHIP_RADIUS )	// power pod in front of the respawned player
+#define	ETERNITY_RESPAWN_POD_LIFE	( 30.0F * 60.0F )
+#define	ETERNITY_POD_CHECK			( 5.0F * 60.0F )	// how often missing power pods are added
 #define	ETERNITY_MIN_SPAWN_DIST		( 16.0F * SHIP_RADIUS )
 #define	ETERNITY_MIN_ENEMY_DIST		( 3.0F * SHIP_RADIUS )
 #define	ETERNITY_OPEN_SPAWN_DIST	( 6.0F * SHIP_RADIUS )	// open levels: absolute minimum distance
@@ -229,6 +235,16 @@ void EternitySetWeight( int i, int Weight )
 	EternityWeight[ i ] = Weight;
 }
 
+u_int16_t EternityPoolType( int i )
+{
+	return ( ( i >= 0 ) && ( i < ETERNITY_POOL_SIZE ) ) ? EternityPool[ i ].Type : EternityPool[ 0 ].Type;
+}
+
+const char * EternityPoolName( int i )
+{
+	return ( ( i >= 0 ) && ( i < ETERNITY_POOL_SIZE ) ) ? EternityPool[ i ].Name : "";
+}
+
 int EternityDefaultWeight( int i )
 {
 	return ( ( i >= 0 ) && ( i < ETERNITY_POOL_SIZE ) ) ? EternityPool[ i ].Weight : 0;
@@ -238,7 +254,7 @@ int EternityDefaultWeight( int i )
 void EternityWeightLabel( int i, char * Buf, size_t Size )
 {
 	if( ( i < 0 ) || ( i >= ETERNITY_POOL_SIZE ) ) { if( Size ) Buf[ 0 ] = 0; return; }
-	snprintf( Buf, Size, "%s%s - wave %d", EternityPool[ i ].Name, EternityPool[ i ].Biker ? " (biker)" : "",
+	snprintf( Buf, Size, "%s%s  w%d", EternityPool[ i ].Name, EternityPool[ i ].Biker ? " *" : "",
 			  EternityPool[ i ].MinWave );
 }
 
@@ -587,6 +603,75 @@ void EternityGameLeft( void )
 	if( !EternityMode || ( EternitySubMode != ETERNITY_MODE_LEVELS ) || ScoreRecorded ) return;
 	ScoreRecorded = true;
 	RecordScore( EternityScore );
+}
+
+/*===================================================================
+	Procedure	:	The player respawned: a power pod close by, in front
+===================================================================*/
+void EternityPlayerRespawned( void )
+{
+	OBJECT *	Player = &Ships[ WhoIAm ].Object;
+	MATRIX		Mat;
+	VECTOR		Dir, Pos;
+	float		Dist;
+	u_int16_t	i;
+
+	if( !EternityMode ) return;
+	if( Player->PowerLevel >= ( MAXPOWERLEVELS - 1 ) ) return;	// cannot use it
+
+	QuatToMatrix( &Player->Quat, &Mat );
+	ApplyMatrix( &Mat, &Forward, &Dir );
+	NormaliseVector( &Dir );
+
+	// in front of the player, closer if a wall is in the way
+	for( Dist = ETERNITY_RESPAWN_POD_DIST; Dist > 0.0F; Dist -= SHIP_RADIUS )
+	{
+		Pos.x = Player->Pos.x + Dir.x * Dist;
+		Pos.y = Player->Pos.y + Dir.y * Dist;
+		Pos.z = Player->Pos.z + Dir.z * Dist;
+		if( PointInsideSkin( &Pos, Player->Group ) ) break;
+	}
+	if( Dist <= 0.0F ) Pos = Player->Pos;
+
+	i = InitOnePickup( &Pos, Player->Group, &Dir, 0.0F, PICKUP_PowerPod, (u_int16_t) -1, ++Ships[ WhoIAm ].PickupIdCount,
+					   -1, false, ETERNITY_RESPAWN_POD_LIFE, (u_int16_t) -1 );
+	DebugPrintf( "Eternity: respawn power pod %s, %.0f in front, power level %d\n",
+		( ( i != (u_int16_t) -1 ) && ( i != (u_int16_t) -2 ) ) ? "placed" : "NOT placed", Dist, Player->PowerLevel );
+}
+
+/*===================================================================
+	Procedure	:	Levels with few pickup points cannot hold ETERNITY_POWER_PODS
+					pods: add the missing ones at random nodes, out of sight
+===================================================================*/
+static void AddMissingPowerPods( OBJECT * Player )
+{
+	static float	Wait = ETERNITY_POD_CHECK;
+	NODE *			Node;
+	VECTOR			Dir = { 0.0F, 0.0F, 0.0F };
+	int				n, Tries;
+
+	Wait -= framelag;
+	if( Wait > 0.0F ) return;
+	Wait = ETERNITY_POD_CHECK;
+	if( ( NumPickupType[ PICKUP_PowerPod ] + Player->PowerLevel ) >= ETERNITY_POWER_PODS ) return;
+	if( NodeNetworkHeader.NumOfNodes <= 0 ) return;
+
+	for( Tries = 0; Tries < 16; Tries++ )
+	{
+		n = Random_Range( (u_int16_t) NodeNetworkHeader.NumOfNodes );
+		Node = &NodeNetworkHeader.FirstNode[ n ];
+		if( ( Node->Group < 0 ) || ( Node->Group >= Mloadheader.num_groups ) ) continue;
+		if( !PointInsideSkin( &Node->Pos, (u_int16_t) Node->Group ) ) continue;
+		if( DistanceVector2Vector( &Node->Pos, &Player->Pos ) < ETERNITY_RESPAWN_POD_DIST ) continue;
+		// out of sight if possible ( open levels: everything is in sight )
+		if( ( Tries < 8 ) && AI_ClearLOS( &Player->Pos, Player->Group, &Node->Pos ) ) continue;
+		InitOnePickup( &Node->Pos, (u_int16_t) Node->Group, &Dir, 0.0F, PICKUP_PowerPod, (u_int16_t) -1,
+					   ++Ships[ WhoIAm ].PickupIdCount, -1, false, -1.0F, (u_int16_t) -1 );
+		DebugPrintf( "Eternity: power pod added at node %d in group %d ( %d in the level )\n",
+					 n, Node->Group, NumPickupType[ PICKUP_PowerPod ] );
+		return;
+	}
+	DebugPrintf( "Eternity: no node found for a power pod ( %d nodes )\n", (int) NodeNetworkHeader.NumOfNodes );
 }
 
 /*===================================================================
@@ -1131,6 +1216,9 @@ void ProcessEternity( void )
 	u_int16_t	g;
 
 	if( !EternityMode || !NodeNetworkHeader.State ) return;
+#ifdef DEBUG_ON
+	if( EternityShowcase ) return;		// enemy pictures: no spawner
+#endif
 
 	for( i = 0; i < Mloadheader.num_groups; i++ )
 	{
@@ -1147,6 +1235,7 @@ void ProcessEternity( void )
 		return;
 	}
 	WasAlive = true;
+	AddMissingPowerPods( Player );
 	if( StartDelay > 0.0F )
 	{
 		StartDelay -= framelag;

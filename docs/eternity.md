@@ -93,6 +93,9 @@ All enemy models are global, not level-specific, so any type can be preloaded on
   - A type is picked with probability chance / sum of the chances of the types unlocked so far (in rounds mode without the bikers). If all of them are 0, the default chances are used.
   - The end-of-level biker of the levels mode does not depend on the chances.
   - Leaving the page saves the chances in the config (`EternityWeight_<name>`, e.g. `EternityWeight_hunter`); `EternitySetupGame` loads them for every game.
+  - Rows read `name  w<first wave>`; `*` marks the bikers.
+  - Left of the list, a picture shows the enemy of the highlighted row (`DrawEternityEnemyPic`, title.c). The pictures are 256x128 PNGs in `data/textures/eternity/<name>.png` and are loaded into the placeholder texture of the level pictures.
+  - The pictures were rendered in the game: `-EternityShowcase` (debug builds) starts Eternity, freezes the camera, and shows the 17 pool types one after another in front of it, lit and turned by 35°. Each frame from a hidden-desktop capture run was cropped to 2:1, scaled to 256x128, and darkened a little, because the VDU glass brightens them.
   - Menu engine: the page has 17 sliders, so `MAXSLIDERSPERMENU` was raised from 8 to 24. Moving the cursor from one auto-select slider to another now activates the new slider at once; before, the first left / right press after the move was lost (in every slider menu).
 - **Pool** (`EternityPool`, with the first wave each type appears in; default chances: Hunter and SnubBot 4; AirMoble, LazerBot, Swarm and Supressor 3; Shade, Legz and Mekton 2; all others 1):
 
@@ -105,6 +108,12 @@ All enemy models are global, not level-specific, so any type can be preloaded on
   | 5 | bikers ExCop and Foetoid |
   | 6 | GuardBot, biker HK5 |
   | 7 | biker Cerbero |
+
+### Power pods
+
+- **More pods.** In Eternity the level holds `ETERNITY_POWER_PODS` (5) power pods plus the pods the player carries; before, it held 2 + number of players (`ProcessPickups`, pickups.c).
+  - The pods regenerate at the pickup points of the level. Levels with few points, such as accworld, cannot hold 5 that way. Every 5 s, `AddMissingPowerPods` puts a missing pod at a random node, out of sight if possible.
+- **Respawn pod.** After a respawn, `EternityPlayerRespawned` (called from `ShipMode2`, ships.c) drops a power pod 3 ship radii in front of the player, or closer if a wall is in the way. The pod lasts 30 s. It is skipped when the player is already at full power.
 
 ### Node network
 
@@ -186,3 +195,7 @@ All tests run on a hidden desktop (`tools/hiddenrun`), with OpenAL writing to a 
   - A game with these chances: 41 spawns, no Hunter, 19 SnubBot.
   - All 38 multiplayer levels load and spawn enemies. nightship crashed in the water loader and was fixed; accworld, probeworld and pyramid spawned nothing until the open-level rule was added.
   - The monitor chosen with `-Monitor 3` was saved on quit and used at the next start.
+  - Enemy pictures: moving through the chances list changes the picture to the highlighted enemy.
+  - Power pods (tour, player destroyed every 12 s):
+    - accworld had 2 pods before the missing-pod fallback and 6 after it (5, plus the respawn pod). storm and subway already have more than 5 pods from their level files.
+    - Every respawn placed a pod, which is visible right in front of the ship.

@@ -2506,6 +2506,8 @@ void ShipMode2( GLOBALSHIP * ShipPnt , BYTE i )
 			InitShipRandomPos( i );
 			JustGenerated = true;
 			ShipPnt->Object.Mode = NORMAL_MODE;
+			if( EternityMode && ( i == WhoIAm ) )
+				EternityPlayerRespawned();		// a power pod close to the respawn point
 			ShipPnt->InvulTimer = RGENINVULTIME;		// approx 1 second of invulnerability...			
 			ShipPnt->Invul = true;
 			PlaySfx( SFX_PlayerGenerate, 1.0F );

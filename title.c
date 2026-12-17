@@ -1178,16 +1178,20 @@ SLIDER	EternityWeightSlider[ ETERNITY_POOL_TYPES ];
 void InitEternityEnemies( MENU *Menu );
 void ExitEternityEnemies( MENU *Menu );
 void SelectEternityDefaultWeights( MENUITEM *Item );
+void SelectEternityWeight( MENUITEM *Item );
+void DrawEternityEnemyPic( MENUITEM *Item );
 
 #define ETERNITY_WEIGHT_ROW( N ) \
-		{ 10, 16 + ( N ) * 7, 130, 16 + ( N ) * 7, SLIDER_Value, EternityWeightText[ N ], FONT_Small, \
-			TEXTFLAG_AutoSelect | TEXTFLAG_CentreY, &EternityWeightSlider[ N ], NULL, SelectSlider, DrawFlatMenuSlider, { NULL }, 0, 0 }
+		{ 84, 16 + ( N ) * 7, 178, 16 + ( N ) * 7, SLIDER_Value, EternityWeightText[ N ], FONT_Small, \
+			TEXTFLAG_AutoSelect | TEXTFLAG_CentreY, &EternityWeightSlider[ N ], NULL, SelectEternityWeight, DrawFlatMenuSlider, { NULL }, 0, 0 }
 
 MENU	MENU_NEW_EternityEnemies = {
 	"", InitEternityEnemies, ExitEternityEnemies, NULL, 0,
 	{
-		{  0,  0, 200, 10, 0, "enemy chances  ( 0 = never )", FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
+		{  0,  0, 200, 10, 0, "enemy chances  ( 0 = never, * = biker )", FONT_Small, TEXTFLAG_CentreX | TEXTFLAG_CentreY,
 			NULL, NULL, NULL, DrawFlatMenuItem, { NULL }, 0, 0 },
+		// picture of the highlighted enemy ( 256 x 128, data\textures\eternity\<name>.png )
+		{  6, 52, 80, 79, 0, "", 0, 0, NULL, NULL, NULL, DrawEternityEnemyPic, { NULL }, 0, 0 },
 		ETERNITY_WEIGHT_ROW( 0 ), ETERNITY_WEIGHT_ROW( 1 ), ETERNITY_WEIGHT_ROW( 2 ), ETERNITY_WEIGHT_ROW( 3 ),
 		ETERNITY_WEIGHT_ROW( 4 ), ETERNITY_WEIGHT_ROW( 5 ), ETERNITY_WEIGHT_ROW( 6 ), ETERNITY_WEIGHT_ROW( 7 ),
 		ETERNITY_WEIGHT_ROW( 8 ), ETERNITY_WEIGHT_ROW( 9 ), ETERNITY_WEIGHT_ROW( 10 ), ETERNITY_WEIGHT_ROW( 11 ),
@@ -8795,12 +8799,61 @@ void InitEternityEnemies( MENU *Menu )
 	}
 }
 
+// enemy picture: shares the placeholder texture of the level pictures
+// ( never shown at the same time )
+static u_int16_t	EternityPicPoly = (u_int16_t) -1;
+static bool			EternityPicDisplayed = false;
+static int			EternityPicRow = -1;
+
+static void LoadEternityEnemyPic( int Row )
+{
+	int16_t n;
+
+	if( ( Row == EternityPicRow ) || !Title_LevelPics_Header ) return;
+	n = Title_LevelPics_Header->vid_tpage_index;
+	if( !Tloadheader.PlaceHolderFile[ n ] ) return;
+	snprintf( Tloadheader.PlaceHolderFile[ n ], 256, "data\\textures\\eternity\\%s.png", EternityPoolName( Row ) );
+	if( TloadReloadPlaceHolder( &Tloadheader, n ) )
+		EternityPicRow = Row;
+}
+
+void DrawEternityEnemyPic( MENUITEM *Item )
+{
+	float	xmin, xmax, ymin, ymax;
+	int		frame = 0;
+	int		Row = ( EternityPicRow >= 0 ) ? EternityPicRow : 0;
+
+	xmin = ( Item->x + VDUoffsetX ) * ModeScaleX;
+	xmax = ( Item->xmax + VDUoffsetX ) * ModeScaleX;
+	ymin = ( Item->y + VDUoffsetY ) * ModeScaleY;
+	ymax = ( Item->ymax + VDUoffsetY ) * ModeScaleY;
+
+	EternityPicRow = -1;
+	LoadEternityEnemyPic( Row );
+	if( !LoadGeneralPic( xmin, ymin, xmax, ymax, &Title_LevelPics_Header, &frame, &EternityPicPoly, &EternityPicDisplayed ) )
+		DebugPrintf( "DrawEternityEnemyPic: no free screen poly\n" );
+}
+
+// a row is highlighted: its slider is active and the picture shows its enemy
+void SelectEternityWeight( MENUITEM *Item )
+{
+	SelectSlider( Item );
+	LoadEternityEnemyPic( (int) ( (SLIDER *) Item->Variable - EternityWeightSlider ) );
+}
+
 // leaving the page: the chances are used from now on and saved in the config
 void ExitEternityEnemies( MENU *Menu )
 {
 	int i;
 
 	(void) Menu;
+	if( EternityPicDisplayed )
+	{
+		KillUsedScrPoly( EternityPicPoly );
+		EternityPicPoly = (u_int16_t) -1;
+		EternityPicDisplayed = false;
+	}
+	EternityPicRow = -1;
 	for( i = 0; i < ETERNITY_POOL_TYPES; i++ )
 		EternitySetWeight( i, EternityWeightSlider[ i ].value );
 	EternitySaveWeights();

@@ -17,6 +17,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 
 #include "main.h"
 #include "new3d.h"
@@ -32,6 +33,7 @@
 #include "primary.h"
 #include "ai.h"
 #include "util.h"
+#include "pickups.h"
 #include "eternity.h"
 
 #define	TOUR_STEP	( 8.0F * 60.0F )
@@ -45,6 +47,10 @@ extern	ENEMY_TYPES		EnemyTypes[ MAX_ENEMY_TYPES ];
 extern	NODENETWORKHEADER	NodeNetworkHeader;
 extern	NODE		*	NodeInGroup[ MAXGROUPS ];
 extern	int16_t			Lives;
+extern	int16_t			NumPickupType[ MAXPICKUPTYPES ];
+extern	bool			Panel;
+extern	VECTOR			Forward;
+extern	VECTOR			SlideUp;
 
 bool	EternityTour = false;
 int		EternityTourDieSecs = 0;
@@ -152,9 +158,9 @@ void ProcessEternityTour( void )
 	if( StepTimer < TOUR_STEP ) return;
 	StepTimer = 0.0F;
 
-	DebugPrintf( "EternityTour: step %d in group %d ( %s ): enemies %d, kills %d, wave %d, areas visited %d of %d\n",
+	DebugPrintf( "EternityTour: step %d in group %d ( %s ): enemies %d, kills %d, wave %d, areas visited %d of %d, power pods %d, power level %d\n",
 		Steps, Player->Group, Mloadheader.Group[ Player->Group ].name, EternityNumEnemies(),
-		EternityKills, EternityWave, NumVisited, Mloadheader.num_groups );
+		EternityKills, EternityWave, NumVisited, Mloadheader.num_groups, NumPickupType[ PICKUP_PowerPod ], Player->PowerLevel );
 
 	Node = TourNextNode( Player->Group );
 	if( !Node ) return;
@@ -166,6 +172,137 @@ void ProcessEternityTour( void )
 	Player->LastNearestNode = NULL;
 	Steps++;
 	DebugPrintf( "EternityTour: moved to node %d in group %d ( %s )\n", Node->NodeNum, Node->Group, Mloadheader.Group[ Node->Group ].name );
+}
+
+/*===================================================================
+	Enemy pictures ( -EternityShowcase ): the camera stays at the start
+	position with the HUD off, every pool type is shown for SHOW_STEP in
+	front of it, frozen and turned towards the camera, one after another.
+	A window capture in the middle of each step gives the picture of the
+	enemies page ( log prefix EternityShowcase: ).
+===================================================================*/
+#include "bsp.h"
+bool	EternityShowcase = false;
+
+#define	SHOW_SETTLE		( 6.0F * 60.0F )
+#define	SHOW_STEP		( 4.0F * 60.0F )
+#define	SHOW_DIST		( 4.0F )			// distance in enemy radii
+#define	SHOW_MIN_DIST	( 1.0F * SHIP_RADIUS )
+#define	SHOW_BIKER_DIST	( 0.4F )
+#define	SHOW_YAW		( 35.0F )
+
+static	bool	ShowInit = false;
+static	int		ShowIndex = -1;
+static	float	ShowTimer = 0.0F;
+static	ENEMY *	ShowEnemy = NULL;
+static	VECTOR	ShowCamPos, ShowFwd, ShowUp, ShowPos;
+static	QUAT	ShowCamQuat, ShowQuat;
+static	u_int16_t	ShowGroup, ShowEnemyGroup;
+
+static void ShowNext( void )
+{
+	u_int16_t	Type;
+	VECTOR		Right, Dir;
+	float		Dist, a;
+	bool		Failed = false;
+
+	if( ShowEnemy )
+	{
+		EternityQuietKill = true;
+		KillUsedEnemy( ShowEnemy );
+		EternityQuietKill = false;
+		ShowEnemy = NULL;
+	}
+	ShowIndex++;
+	if( ShowIndex >= ETERNITY_POOL_TYPES )
+	{
+		if( ShowIndex == ETERNITY_POOL_TYPES ) DebugPrintf( "EternityShowcase: done\n" );
+		ShowIndex = ETERNITY_POOL_TYPES + 1;
+		return;
+	}
+
+	Type = EternityPoolType( ShowIndex );
+	Dist = EnemyTypes[ Type ].Radius * SHOW_DIST;
+	if( !strncasecmp( EnemyTypes[ Type ].ModelFilename + strlen( EnemyTypes[ Type ].ModelFilename ) - 4, ".mxa", 4 ) )
+		Dist *= SHOW_BIKER_DIST;		// biker models are much smaller than their radius
+	if( Dist < SHOW_MIN_DIST ) Dist = SHOW_MIN_DIST;
+	ShowPos.x = ShowCamPos.x + ShowFwd.x * Dist;
+	ShowPos.y = ShowCamPos.y + ShowFwd.y * Dist;
+	ShowPos.z = ShowCamPos.z + ShowFwd.z * Dist;
+	ShowEnemyGroup = ShowGroup;
+	if( !PointInsideSkin( &ShowPos, ShowGroup ) )
+	{
+		u_int16_t g;
+		for( g = 0; g < Mloadheader.num_groups; g++ )
+		{
+			if( PointInsideSkin( &ShowPos, g ) ) { ShowEnemyGroup = g; break; }
+		}
+	}
+
+	// facing the camera, turned by SHOW_YAW
+	CrossProduct( &ShowUp, &ShowFwd, &Right );
+	NormaliseVector( &Right );
+	a = SHOW_YAW * ( 3.14159265F / 180.0F );
+	Dir.x = -ShowFwd.x * (float) cos( a ) + Right.x * (float) sin( a );
+	Dir.y = -ShowFwd.y * (float) cos( a ) + Right.y * (float) sin( a );
+	Dir.z = -ShowFwd.z * (float) cos( a ) + Right.z * (float) sin( a );
+	NormaliseVector( &Dir );
+	QuatFromDirAndUp( &Dir, &ShowUp, &ShowQuat );
+
+	ShowEnemy = CreateEnemyOfType( Type, ENEMY_GENTYPE_Initialised, &ShowPos, &Dir, &ShowUp, ShowEnemyGroup,
+								   (u_int16_t) -1, 1, -1, -1, 0.0F, -1, &Failed );
+	DebugPrintf( "EternityShowcase: %d %s ( %s ) radius %.0f dist %.0f group %d %s\n", ShowIndex, EternityPoolName( ShowIndex ),
+		EnemyTypes[ Type ].ModelFilename, EnemyTypes[ Type ].Radius, Dist, ShowEnemyGroup, ShowEnemy ? "shown" : "FAILED" );
+}
+
+void ProcessEternityShowcase( void )
+{
+	OBJECT * Player = &Ships[ WhoIAm ].Object;
+
+	GodMode = true;
+	Panel = false;
+	if( Player->Mode != NORMAL_MODE ) return;
+
+	if( !ShowInit )
+	{
+		ShowInit = true;
+		ShowCamPos = Player->Pos;
+		ShowGroup = Player->Group;
+		ShowCamQuat = Player->Quat;
+		ApplyMatrix( &Player->FinalMat, &Forward, &ShowFwd );
+		ApplyMatrix( &Player->FinalMat, &SlideUp, &ShowUp );
+		NormaliseVector( &ShowFwd );
+		NormaliseVector( &ShowUp );
+		ShowTimer = 0.0F;
+		DebugPrintf( "EternityShowcase: camera in group %d\n", ShowGroup );
+	}
+
+	// camera frozen
+	Player->Pos = ShowCamPos;
+	Player->Group = ShowGroup;
+	Player->Quat = ShowCamQuat;
+	Player->Speed.x = Player->Speed.y = Player->Speed.z = 0.0F;
+	MakeQuat( 0.0F, 0.0F, 0.0F, &Player->RotationForce );
+
+	ShowTimer += framelag;
+	if( ShowTimer >= ( ( ShowIndex < 0 ) ? SHOW_SETTLE : SHOW_STEP ) )
+	{
+		ShowTimer = 0.0F;
+		ShowNext();
+	}
+
+	// enemy frozen and idle
+	if( ShowEnemy )
+	{
+		ShowEnemy->Object.Pos = ShowPos;
+		ShowEnemy->Object.Group = ShowEnemyGroup;
+		ShowEnemy->Object.Quat = ShowQuat;
+		QuatToMatrix( &ShowEnemy->Object.Quat, &ShowEnemy->Object.Mat );
+		MatrixTranspose( &ShowEnemy->Object.Mat, &ShowEnemy->Object.InvMat );
+		ShowEnemy->Object.Speed.x = ShowEnemy->Object.Speed.y = ShowEnemy->Object.Speed.z = 0.0F;
+		MakeQuat( 0.0F, 0.0F, 0.0F, &ShowEnemy->Object.RotationForce );
+		ShowEnemy->Object.AI_Mode = AIMODE_IDLE;
+	}
 }
 
 #endif	// DEBUG_ON

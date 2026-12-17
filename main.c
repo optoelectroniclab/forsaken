@@ -300,6 +300,13 @@ static bool ParseCommandLine(char* lpCmdLine)
 		}
 
 		// tour without the quick start ( e.g. started from the menu with -TestKeys )
+		// enemy pictures for the Eternity settings page ( eternity_test.c )
+		else if ( !strcasecmp( option, "EternityShowcase" ) )
+		{
+			QuickStart = QUICKSTART_Eternity;
+			EternityShowcase = true;
+		}
+
 		else if ( !strcasecmp( option, "EternityTourOnly" ) )
 		{
 			EternityTour = true;
